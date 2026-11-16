@@ -25,5 +25,5 @@ struct TrackingResult {
     int inliers = 0;
 };
 
-TargetTracker createTracker(Mat reference, float width, int detectorType);
+TargetTracker createTracker(Mat reference, float width, int detectorType, int num_features);
 TrackingResult trackTarget(TargetTracker& tracker, Mat frame, Mat cameraMatrix);

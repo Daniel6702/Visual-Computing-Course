@@ -4,7 +4,7 @@
 #include <opencv2/imgproc.hpp>
 #include <iostream>
 
-TargetTracker createTracker(Mat reference, float width, int detectorType) {
+TargetTracker createTracker(Mat reference, float width, int detectorType, int num_features = 800) {
     TargetTracker tracker;
     tracker.width = width;
     tracker.height = width * reference.rows / reference.cols; //keep the printed image's proportions

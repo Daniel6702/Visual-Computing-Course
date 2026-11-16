@@ -16,24 +16,25 @@
 using namespace cv;
 using namespace std;
 
-int DETECTOR_TYPE = 0; //0 = SIFT, 1 = ASIFT, 2 = ASIFT reference only
+int DETECTOR_TYPE = 2; //0 = SIFT, 1 = ASIFT, 2 = ASIFT reference only
+int NUMBER_OF_FEATURES = 100;
 
 int main() {
     //Reference image must have enough distinctive details for SIFT to match.
     Mat reference = imread("../imgs/4.jpg");
-    Calibration calibration = loadCalibration("../calibrations/calibration_p_05.yml");
+    Calibration calibration = loadCalibration("../calibrations/calibration_i_720p.yml");
     if (reference.empty() || calibration.cameraMatrix.empty()) {cerr << "Missing reference image or calibration.yml" << endl; return -1;}
 
     float boardWidth = 200.0f; //measured width of the printed image in mm (change to match your board)
-    TargetTracker tracker = createTracker(reference, boardWidth, DETECTOR_TYPE);
+    TargetTracker tracker = createTracker(reference, boardWidth, DETECTOR_TYPE, NUMBER_OF_FEATURES);
     if (tracker.referenceDescriptors.empty()) {cerr << "No SIFT features in reference image" << endl; return -1;}
 
-    VideoCapture cap(4, CAP_V4L2);
+    VideoCapture cap(0, CAP_V4L2);
 
     cap.set(CAP_PROP_FOURCC, VideoWriter::fourcc('M', 'J', 'P', 'G'));
     cap.set(CAP_PROP_FRAME_WIDTH, 1280);
     cap.set(CAP_PROP_FRAME_HEIGHT, 720);
-    cap.set(CAP_PROP_FPS, 24);
+    //cap.set(CAP_PROP_FPS, 24);
 
     Mat frame;
     cap >> frame;

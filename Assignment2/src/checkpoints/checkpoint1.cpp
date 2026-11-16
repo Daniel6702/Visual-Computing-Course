@@ -11,9 +11,9 @@ int checkpoint1(bool DO_CALIBRATION, bool LIVE) {
     //do or load calibration
     Calibration calibration;
     if (DO_CALIBRATION) {
-        calibration = calibrate("../imgs/pixel9_10_1080p/*");
+        calibration = calibrate("../imgs/integrated_720p/*");
 
-        saveCalibration("../calibration_p_10.yml", calibration);
+        saveCalibration("../calibration_i_720p.yml", calibration);
 
     } else {
         calibration = loadCalibration("../calibration.yml");
@@ -32,7 +32,6 @@ int checkpoint1(bool DO_CALIBRATION, bool LIVE) {
             objp.emplace_back(x * squareSize, y * squareSize, 0);
         }
     }
-
     Mat frame;
 
     for (;;)
@@ -40,7 +39,7 @@ int checkpoint1(bool DO_CALIBRATION, bool LIVE) {
         if (LIVE) {
             cap >> frame; //capture frame
         } else {
-            frame = imread("../imgs/pixel9_10_1080p/my_photo-7.jpg");
+            frame = imread("../imgs/pixel9_05_720p/my_photo-6.jpg.jpg");
         }
         
         Mat gray;

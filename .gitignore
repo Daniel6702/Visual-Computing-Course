@@ -6,6 +6,9 @@ external/opencv-assignment1-backup/
 Assignment2/imgs/pixel9_05_360p
 Assignment2/imgs/pixel9_05_1080p
 Assignment2/imgs/pixel9_10_1080p
+Assignment2/imgs/integrated_720p
+Assignment2/imgs/pixel9_05_720p
+Assignment2/imgs/pixel9_10_720p
 *.d
 .vscode
 
