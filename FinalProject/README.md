@@ -1,36 +1,74 @@
-# AR Marble Labyrinth
+# Final Project – AR Marble Maze
 
-A physical reference image is tracked with SIFT or Affine-SIFT. The pose of the image is used to draw a virtual maze and control the marble by tilting the image.
+An augmented reality marble maze game that uses natural feature tracking to align a virtual maze with a physical reference image. The player controls the marble by tilting the image.
+
+## Requirements
+
+- CMake
+- C++ compiler
+- Webcam
+
+OpenCV, GLFW, and GLAD are located as installed packages using CMake's "find_package". If unavailable, the Git submodules in the shared `external/` directory are used instead (see instructions below).
+
+
+## Get Source
+
+Clone the repository:
+
+```bash
+git clone https://github.com/Daniel6702/Visual-Computing-Course.git
+cd Visual-Computing-Course/
+```
+
+If the required libraries are not already installed, download the submodules:
+
+```bash
+git submodule update --init external/opencv external/glfw external/glad
+```
+
+If the repository is already provided, only the submodule command is necessary.
 
 ## Build
 
-From the repository root, initialize the OpenCV, GLFW and GLAD submodules:
+From the repository root:
 
-```sh
-git submodule update --init --recursive
+```bash
 cmake -S FinalProject -B FinalProject/build -DCMAKE_BUILD_TYPE=Release
-cmake --build FinalProject/build -j
+cmake --build FinalProject/build --parallel 4
+```
+
+If the OpenCV submodule is used, it is built automatically during the first configuration (this takes a while).
+
+## Run
+
+```bash
 cd FinalProject/build
 ./FinalProject
 ```
 
-The first CMake configuration builds OpenCV if it has not already been built. A C++20 compiler and the GLFW/OpenGL development dependencies are required. The camera capture uses V4L2 on Linux.
+## Configuration
 
-## Settings and controls
+All application parameters are configured in `FinalProject/src/main.cpp`.
 
-Settings are in `src/main.cpp`. Choose the camera index, calibration, reference image and its physical width in millimetres. Use a calibration matching the camera resolution. The reference image's aspect ratio determines its physical height. The maze is defined in `data/maps/map.level`; `map.xml` is its editable drawing.
+Before running, adjust the camera index, calibration file, reference image, and physical width of the reference image in millimetres. The camera calibration must correspond to the camera and capture resolution being used.
 
-- Space: start or restart the game.
-- Backspace: reset the game.
-- R: record a sequence of camera frames for evaluation.
-- Escape: exit.
+## Controls
+
+- `Space` – Start or restart the game.
+- `Backspace` – Reset the game.
+- `R` – Record camera frames for evaluation.
+- `Esc` – Close the application.
 
 ## Evaluation
 
-Set `mode` in `src/main.cpp`, or pass a YAML configuration file as the first argument (OpenCV YAML format, with `%YAML:1.0` at the top). The settings not specified in the YAML file use the defaults from `main.cpp`.
+Three operating modes are available through the `mode` parameter:
 
-- `0`: live tracking and gameplay; press R to record.
-- `1`: process the recording offline and write `reference_poses.csv`.
-- `2`: replay the recorded frame sequence with its original timing and write `replay_tracking.csv` and `replay_frames.csv` to `experimentDir`.
+- `0` – Live gameplay and recording.
+- `1` – Offline reference pose estimation.
+- `2` – Replay a recording with its original timings.
 
-Run from the build directory so relative paths resolve correctly. Use a new recording/experiment directory for each run. The recording and experiment CSVs retain the timing, tracking and pose fields used for evaluation.
+Configuration parameters can also be overridden using a YAML file:
+
+```bash
+./FinalProject config.yml
+```
