@@ -1,7 +1,7 @@
 #include "background_renderer.hpp"
 #include "shader.hpp"
 
-BackgroundRenderer createBackground(Mat firstFrame) {
+BackgroundRenderer createBackground(Mat firstFrame, int mirrorView) {
     BackgroundRenderer background;
     background.shader = loadShaderProgram("../shaders/background.vert", "../shaders/background.frag");
     if (!background.shader) return background;
@@ -11,6 +11,9 @@ BackgroundRenderer createBackground(Mat firstFrame) {
         -1,-1, 0,  0,1,    1,-1, 0,  1,1,    1, 1, 0,  1,0,
         -1,-1, 0,  0,1,    1, 1, 0,  1,0,   -1, 1, 0,  0,0
     };
+
+    //Mirror only the displayed image, not the frames used for tracking.
+    if (mirrorView) for (int i = 0; i < 6; i++) vertices[i * 5 + 3] = 1.0f - vertices[i * 5 + 3];
 
     glGenVertexArrays(1, &background.vao);
     glGenBuffers(1, &background.vbo);

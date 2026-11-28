@@ -19,7 +19,7 @@ if(NOT EXISTS "${OpenCV_DIR}/OpenCVConfig.cmake")
             -S "${PROJECT_SOURCE_DIR}/../external/opencv"
             -B "${OpenCV_DIR}"
             -DCMAKE_BUILD_TYPE=Release
-            -DBUILD_LIST=core,imgproc,highgui,videoio,imgcodecs,calib,geometry,features
+            -DBUILD_LIST=core,imgproc,highgui,videoio,imgcodecs,calib,geometry,features,flann
             -DBUILD_TESTS=OFF
             -DBUILD_PERF_TESTS=OFF
             -DBUILD_EXAMPLES=OFF
@@ -39,7 +39,11 @@ find_package(OpenCV REQUIRED COMPONENTS
     highgui
     videoio
     features
+    flann
+    geometry
 )
+
+find_package(Threads REQUIRED)
 
 # GLFW
 set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
@@ -84,4 +88,5 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     ${OpenCV_LIBS}
     glfw
     glad
+    Threads::Threads
 )

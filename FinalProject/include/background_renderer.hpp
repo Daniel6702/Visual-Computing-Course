@@ -12,6 +12,6 @@ struct BackgroundRenderer {
     GLuint shader = 0;
 };
 
-BackgroundRenderer createBackground(Mat firstFrame);
+BackgroundRenderer createBackground(Mat firstFrame, int mirrorView);
 void drawBackground(BackgroundRenderer& background, Mat frame);
 void cleanupBackground(BackgroundRenderer& background);
