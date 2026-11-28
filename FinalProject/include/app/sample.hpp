@@ -3,7 +3,10 @@
 #include "tracking.hpp"
 #include <chrono>
 
-using Clock = std::chrono::steady_clock;
+using namespace std;
+using namespace std::chrono;
+
+using Clock = steady_clock;
 
 struct TrackingSample {
     TrackingResult result;

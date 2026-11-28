@@ -11,6 +11,7 @@ uniform float diffuseLight;
 
 void main() {
     vec3 lightDirection = normalize(lightPosition - cameraPosition);
+    // Surfaces facing the light are brighter.
     float angleFactor = max(dot(normalize(cameraNormal), lightDirection), 0.0);
     float intensity = clamp(ambientLight + diffuseLight * angleFactor, 0.0, 1.0);
     color = vec4(surfaceColor * intensity, 1.0);

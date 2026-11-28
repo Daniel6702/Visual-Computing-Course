@@ -5,7 +5,7 @@ project(FinalProject LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# OpenCV (shared with Assignment 2)
+# OpenCV
 set(OpenCV_DIR "${PROJECT_SOURCE_DIR}/../external/opencv/build")
 
 if(NOT EXISTS "${OpenCV_DIR}/OpenCVConfig.cmake")

@@ -6,6 +6,8 @@
 #include <glad/gl.h>
 #include <opencv2/core.hpp>
 
+using namespace cv;
+
 struct MeshBuffer {
     GLuint vao = 0, vbo = 0;
     GLsizei count = 0;
@@ -19,5 +21,5 @@ struct LabyrinthRenderer {
 };
 
 LabyrinthRenderer createLabyrinthRenderer(const MazeLevel& maze, const AppConfig& config);
-void drawLabyrinth(const LabyrinthRenderer& renderer, const GameState& game, const AppConfig& config, cv::Matx44f pose, cv::Matx44f projection);
-void cleanupLabyrinth(LabyrinthRenderer& renderer);
+void drawLabyrinth(const LabyrinthRenderer& renderer, const GameState& game, const AppConfig& config, Matx44f pose, Matx44f projection);
+void cleanupLabyrinth(const LabyrinthRenderer& renderer);

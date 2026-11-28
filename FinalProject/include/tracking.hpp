@@ -3,12 +3,12 @@
 #include <opencv2/core.hpp>
 #include <opencv2/features.hpp>
 #include <vector>
+#include "app/config.hpp"
 
-using namespace cv;
 using namespace std;
+using namespace cv;
 
 struct TargetTracker {
-    Ptr<Feature2D> referenceDetector;
     Ptr<Feature2D> frameDetector;
     Ptr<Feature2D> siftDetector;
     Ptr<Feature2D> asiftDetector;
@@ -38,15 +38,15 @@ struct TrackingResult {
     vector<Point2f> corners;
     int inliers = 0;
     int matches = 0;
-    int detectorUsed = 0; //0 SIFT, 1 full ASIFT, 2 reference-only ASIFT
+    int detectorUsed = 0; // 0 SIFT, 1 full ASIFT, 2 reference-only ASIFT
     double roiFraction = 1.0;
     double featuresMs = 0;
     double matchingMs = 0;
     double geometryMs = 0;
-    double reprojectionRmse = -1; //PnP reprojection RMSE on RANSAC inlier correspondences, full-frame pixels
+    double reprojectionRmse = -1; // PnP reprojection RMSE on RANSAC inlier correspondences, full-frame pixels
 };
 
-TargetTracker createTracker(Mat reference, float width, int detectorType, int numFeatures, float referenceScale, int matcherType, int flannTrees, int flannChecks, int useROI, float roiMargin, int roiRecoveryFrames, int refinePose = 0, int angleAsift = 0, float asiftAngle = 75.0f);
+TargetTracker createTracker(Mat reference, AppConfig config);
 TrackingResult trackTarget(TargetTracker& tracker, Mat frame, Mat cameraMatrix, float frameScale);
 TrackingResult smoothPose(TrackingResult measured, TrackingResult previous, float alpha);
 float boardViewingAngle(Mat rvec);

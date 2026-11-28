@@ -4,16 +4,22 @@
 BackgroundRenderer createBackground(Mat firstFrame, int mirrorView) {
     BackgroundRenderer background;
     background.shader = loadShaderProgram("../shaders/background.vert", "../shaders/background.frag");
-    if (!background.shader) return background;
+    if (!background.shader) {
+        return background;
+    }
 
-    //Full-screen quad (two triangles), taken from the Assignment 1 renderer.
+    // Full-screen quad (two triangles), taken from the Assignment 1 renderer.
     float vertices[] = {
         -1,-1, 0,  0,1,    1,-1, 0,  1,1,    1, 1, 0,  1,0,
         -1,-1, 0,  0,1,    1, 1, 0,  1,0,   -1, 1, 0,  0,0
     };
 
-    //Mirror only the displayed image, not the frames used for tracking.
-    if (mirrorView) for (int i = 0; i < 6; i++) vertices[i * 5 + 3] = 1.0f - vertices[i * 5 + 3];
+    // Mirror only the displayed image, not the frames used for tracking.
+    if (mirrorView) {
+        for (int i = 0; i < 6; i++) {
+            vertices[i * 5 + 3] = 1.0f - vertices[i * 5 + 3];
+        }
+    }
 
     glGenVertexArrays(1, &background.vao);
     glGenBuffers(1, &background.vbo);
@@ -39,7 +45,7 @@ BackgroundRenderer createBackground(Mat firstFrame, int mirrorView) {
     return background;
 }
 
-void drawBackground(BackgroundRenderer& background, Mat frame) {
+void drawBackground(const BackgroundRenderer& background, Mat frame) {
     glDisable(GL_DEPTH_TEST);
     glUseProgram(background.shader);
     glActiveTexture(GL_TEXTURE0);
@@ -51,7 +57,7 @@ void drawBackground(BackgroundRenderer& background, Mat frame) {
     glDrawArrays(GL_TRIANGLES, 0, 6);
 }
 
-void cleanupBackground(BackgroundRenderer& background) {
+void cleanupBackground(const BackgroundRenderer& background) {
     glDeleteTextures(1, &background.texture);
     glDeleteBuffers(1, &background.vbo);
     glDeleteVertexArrays(1, &background.vao);

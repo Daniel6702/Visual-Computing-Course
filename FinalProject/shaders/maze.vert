@@ -13,6 +13,7 @@ out vec3 cameraNormal;
 out vec3 surfaceColor;
 
 void main() {
+    // Move the vertex from the maze into camera coordinates.
     vec4 world = pose * model * vec4(position, 1.0);
     cameraPosition = world.xyz;
     cameraNormal = normalize(mat3(pose * model) * normal);

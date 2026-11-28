@@ -11,17 +11,20 @@
 #include <unordered_set>
 #include <string>
 
+using namespace std;
+using namespace cv;
+
 struct RecordedFrame {
-    cv::Mat image;
+    Mat image;
     int number = -1;
-    std::string csvRow;
+    string csvRow;
 };
 
 class SessionRecorder {
 public:
-    explicit SessionRecorder(std::string folder);
-    bool start(cv::Mat reference, cv::Mat cameraMatrix, AppConfig config, cv::Size size, Clock::time_point now);
-    bool addFrame(cv::Mat frame, int number, Clock::time_point frameTime, TrackingSample displayed, bool poseShown, double ageMs);
+    explicit SessionRecorder(string folder);
+    bool start(Mat reference, Mat cameraMatrix, AppConfig config, Size size, Clock::time_point now);
+    bool addFrame(Mat frame, int number, Clock::time_point frameTime, TrackingSample displayed, bool poseShown, double ageMs);
     void addTracking(TrackingSample sample);
     void finish();
     bool isRecording();
@@ -30,9 +33,9 @@ public:
 
 private:
     void writeImages();
-    std::string folder;
+    string folder;
     Clock::time_point startTime;
-    int duration = 5;
+    int recordSeconds = 5;
     int queueCapacity = 90;
     bool grayscale = true;
     int pngCompression = 0;
@@ -40,11 +43,11 @@ private:
     int savedCount = 0, droppedCount = 0, failedCount = 0;
     int firstFrame = -1, lastFrame = -1;
     bool started = false, recording = false, stopWriter = false;
-    std::ofstream framesCsv, trackingCsv;
-    std::mutex guard;
-    std::condition_variable ready;
-    std::deque<RecordedFrame> pending;
-    std::vector<TrackingSample> results;
-    std::unordered_set<int> savedFrameNumbers;
-    std::thread writer;
+    ofstream framesCsv, trackingCsv;
+    mutex guard;
+    condition_variable ready;
+    deque<RecordedFrame> pending;
+    vector<TrackingSample> results;
+    unordered_set<int> savedFrameNumbers;
+    thread writer;
 };

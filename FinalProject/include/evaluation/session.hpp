@@ -5,5 +5,8 @@
 #include <string>
 #include <vector>
 
-bool writeSession(std::string filename, AppConfig config, cv::Mat cameraMatrix, float boardWidth, cv::Size referenceSize, cv::Size frameSize);
-std::vector<int> loadRecordedFrames(std::string folder);
+using namespace std;
+using namespace cv;
+
+bool writeSession(string filename, AppConfig config, Mat cameraMatrix, float boardWidth, Size referenceSize, Size frameSize);
+vector<int> loadRecordedFrames(string folder);

@@ -13,5 +13,5 @@ struct BackgroundRenderer {
 };
 
 BackgroundRenderer createBackground(Mat firstFrame, int mirrorView);
-void drawBackground(BackgroundRenderer& background, Mat frame);
-void cleanupBackground(BackgroundRenderer& background);
+void drawBackground(const BackgroundRenderer& background, Mat frame);
+void cleanupBackground(const BackgroundRenderer& background);

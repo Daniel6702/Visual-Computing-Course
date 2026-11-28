@@ -3,6 +3,7 @@
 #include <opencv2/core/persistence.hpp>
 
 Calibration loadCalibration(string filename) {
+    // Use the intrinsics and distortion coefficients from camera calibration.
     FileStorage file(filename, FileStorage::READ);
     Calibration calibration;
 

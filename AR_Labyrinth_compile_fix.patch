@@ -1,0 +1,24 @@
+diff --git a/FinalProject/src/evaluation/recorder.cpp b/FinalProject/src/evaluation/recorder.cpp
+--- a/FinalProject/src/evaluation/recorder.cpp
++++ b/FinalProject/src/evaluation/recorder.cpp
+@@ -19,7 +19,7 @@
+     if (started) {
+         return false;
+     }
+-    if (exists(folder) && !is_empty(folder)) {
++    if (exists(folder) && !filesystem::is_empty(folder)) {
+         cerr << "Recording directory is not empty; choose a new recordingDir: " << folder << endl;
+         return false;
+     }
+diff --git a/FinalProject/src/evaluation/replay.cpp b/FinalProject/src/evaluation/replay.cpp
+--- a/FinalProject/src/evaluation/replay.cpp
++++ b/FinalProject/src/evaluation/replay.cpp
+@@ -46,7 +46,7 @@
+             return -1;
+         }
+     }
+-    if (exists(config.experimentDir) && !is_empty(config.experimentDir)) {
++    if (exists(config.experimentDir) && !filesystem::is_empty(config.experimentDir)) {
+         cerr << "Experiment directory is not empty. Choose a new experimentDir: " << config.experimentDir << endl;
+         return -1;
+     }

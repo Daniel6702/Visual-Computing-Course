@@ -1,0 +1,3395 @@
+diff --git a/FinalProject/CMakeLists.txt b/FinalProject/CMakeLists.txt
+index 68fa95f..c070cb8 100644
+--- a/FinalProject/CMakeLists.txt
++++ b/FinalProject/CMakeLists.txt
+@@ -5,7 +5,7 @@ project(FinalProject LANGUAGES C CXX)
+ set(CMAKE_CXX_STANDARD 20)
+ set(CMAKE_CXX_STANDARD_REQUIRED ON)
+ 
+-# OpenCV (shared with Assignment 2)
++# OpenCV
+ set(OpenCV_DIR "${PROJECT_SOURCE_DIR}/../external/opencv/build")
+ 
+ if(NOT EXISTS "${OpenCV_DIR}/OpenCVConfig.cmake")
+diff --git a/FinalProject/README.md b/FinalProject/README.md
+index e69de29..40d4c10 100644
+--- a/FinalProject/README.md
++++ b/FinalProject/README.md
+@@ -0,0 +1,36 @@
++# AR Marble Labyrinth
++
++A physical reference image is tracked with SIFT or Affine-SIFT. The pose of the image is used to draw a virtual maze and control the marble by tilting the image.
++
++## Build
++
++From the repository root, initialize the OpenCV, GLFW and GLAD submodules:
++
++```sh
++git submodule update --init --recursive
++cmake -S FinalProject -B FinalProject/build -DCMAKE_BUILD_TYPE=Release
++cmake --build FinalProject/build -j
++cd FinalProject/build
++./FinalProject
++```
++
++The first CMake configuration builds OpenCV if it has not already been built. A C++20 compiler and the GLFW/OpenGL development dependencies are required. The camera capture uses V4L2 on Linux.
++
++## Settings and controls
++
++Settings are in `src/main.cpp`. Choose the camera index, calibration, reference image and its physical width in millimetres. Use a calibration matching the camera resolution. The reference image's aspect ratio determines its physical height. The maze is defined in `data/maps/map.level`; `map.xml` is its editable drawing.
++
++- Space: start or restart the game.
++- Backspace: reset the game.
++- R: record a sequence of camera frames for evaluation.
++- Escape: exit.
++
++## Evaluation
++
++Set `mode` in `src/main.cpp`, or pass a YAML configuration file as the first argument (OpenCV YAML format, with `%YAML:1.0` at the top). The settings not specified in the YAML file use the defaults from `main.cpp`.
++
++- `0`: live tracking and gameplay; press R to record.
++- `1`: process the recording offline and write `reference_poses.csv`.
++- `2`: replay the recorded frame sequence with its original timing and write `replay_tracking.csv` and `replay_frames.csv` to `experimentDir`.
++
++Run from the build directory so relative paths resolve correctly. Use a new recording/experiment directory for each run. The recording and experiment CSVs retain the timing, tracking and pose fields used for evaluation.
+diff --git a/FinalProject/include/app/config.hpp b/FinalProject/include/app/config.hpp
+index fbc6cf2..d3070d8 100644
+--- a/FinalProject/include/app/config.hpp
++++ b/FinalProject/include/app/config.hpp
+@@ -2,62 +2,74 @@
+ 
+ #include <string>
+ 
++using namespace std;
++
+ struct AppConfig {
+-    std::string referenceImage;
+-    std::string calibrationFile;
+-    std::string recordingDir;
+-    std::string experimentDir = "../recordings/test_01/experiments/baseline";
+-    float boardWidth = 200;
+-    int cameraIndex = 0;
+-    int cameraWidth = 1280;
+-    int cameraHeight = 720;
+-    int cameraFps = 30;
+-
+-    int detector = 2;
+-    int features = 100;
+-    float referenceScale = 1;
+-    float frameScale = 1;
+-    int matcher = 0;
+-    int flannTrees = 4;
+-    int flannChecks = 32;
+-    int trackFrames = 1;
+-    int trackCycle = 1;
+-    int roi = 1;
+-    float roiMargin = 0.20f;
+-    int roiRecovery = 3;
+-    int threaded = 1;
+-    int maxPoseAge = 500;
+-    int printStats = 1;
+-    int logCsv = 0;
+-    int poseSmoothing = 1; //0 = raw poses, 1 = exponential smoothing
+-    float poseAlpha = 0.70f; //1 = no smoothing; lower = smoother and slower
+-    int refinePose = 1; //Refine solvePnP using RANSAC inlier correspondences
+-    int angleAsift = 1; //0 = regular detector, 1 = switch mode 2 to full ASIFT when oblique
+-    float asiftAngle = 75.0f; //Board normal vs camera optical axis, in degrees
+-
+-
+-    int mode = 0;
+-    int recordSeconds = 5;
+-    int recordGrayscale = 1; //Save grayscale PNGs for faster, smaller lossless recordings
+-    int recordPngCompression = 0; //0 = fast, larger images; 1-9 = smaller but slower
+-    int recordQueueSize = 90; //Bound the asynchronous writer queue
+-    int offlineDetector = 1;
+-    int offlineFeatures = 1000;
+-    float offlineReferenceScale = 1;
+-    float offlineFrameScale = 1;
+-    int offlineMatcher = 2;
+-    int offlineFlannTrees = 8;
+-    int offlineFlannChecks = 256;
+-
+-    //Game and lighting (live mode only).
+-    int gameEnabled = 1, showAxes = 0, mirrorView = 1, showPath = 1;
+-    float pathWidth = 1.5f;
+-    std::string mazeFile = "../maps/map.level";
+-    float ballRadius = 2.2f, wallHeight = 5.0f;
+-    float ballGravity = 1000.0f, ballDamping = 4.0f, wallBounce = 0.20f;
+-    float maxBallSpeed = 160.0f, physicsHz = 120.0f, respawnSeconds = 3.0f;
+-    float lightX = 120.0f, lightY = 140.0f, lightZ = -200.0f;
+-    float ambientLight = 0.30f, diffuseLight = 0.80f;
+-};
++    string referenceImage;
++    string calibrationFile;
++    string recordingDir;
++    string experimentDir;
++    float boardWidth;
++
++    int cameraIndex;
++    int cameraWidth;
++    int cameraHeight;
++    int cameraFps;
++
++    int detector;
++    int features;
++    float referenceScale;
++    float frameScale;
++
++    int matcher;
++    int flannTrees;
++    int flannChecks;
++    int trackFrames;
++    int trackCycle;
++
++    int roi;
++    float roiMargin;
++    int roiRecovery;
+ 
+-bool validateConfig(AppConfig config);
++    int threaded;
++    int maxPoseAge;
++
++    int poseSmoothing;
++    float poseAlpha;
++    int refinePose;
++    int angleAsift;
++    float asiftAngle;
++
++    int mode;
++    int recordSeconds;
++    int recordGrayscale;
++    int recordPngCompression;
++    int recordQueueSize;
++
++    int offlineDetector;
++    int offlineFeatures;
++    float offlineReferenceScale;
++    float offlineFrameScale;
++    int offlineMatcher;
++    int offlineFlannTrees;
++    int offlineFlannChecks;
++
++    int mirrorView;
++    int showPath;
++    float pathWidth;
++    string mazeFile;
++    float ballRadius;
++    float wallHeight;
++    float ballGravity;
++    float ballDamping;
++    float wallBounce;
++    float maxBallSpeed;
++    float physicsHz;
++    float respawnSeconds;
++
++    float lightX;
++    float lightY;
++    float lightZ;
++    float ambientLight;
++    float diffuseLight;
++};
+diff --git a/FinalProject/include/app/config_fields.hpp b/FinalProject/include/app/config_fields.hpp
+deleted file mode 100644
+index f40a054..0000000
+--- a/FinalProject/include/app/config_fields.hpp
++++ /dev/null
+@@ -1,66 +0,0 @@
+-#pragma once
+-
+-// Single list of AppConfig fields shared by YAML loading and session saving.
+-// Add new AppConfig fields here so both directions stay synchronized.
+-#define APP_CONFIG_FIELDS(FIELD) \
+-    FIELD(std::string, referenceImage) \
+-    FIELD(std::string, calibrationFile) \
+-    FIELD(std::string, recordingDir) \
+-    FIELD(std::string, experimentDir) \
+-    FIELD(float, boardWidth) \
+-    FIELD(int, cameraIndex) \
+-    FIELD(int, cameraWidth) \
+-    FIELD(int, cameraHeight) \
+-    FIELD(int, cameraFps) \
+-    FIELD(int, detector) \
+-    FIELD(int, features) \
+-    FIELD(float, referenceScale) \
+-    FIELD(float, frameScale) \
+-    FIELD(int, matcher) \
+-    FIELD(int, flannTrees) \
+-    FIELD(int, flannChecks) \
+-    FIELD(int, trackFrames) \
+-    FIELD(int, trackCycle) \
+-    FIELD(int, roi) \
+-    FIELD(float, roiMargin) \
+-    FIELD(int, roiRecovery) \
+-    FIELD(int, threaded) \
+-    FIELD(int, maxPoseAge) \
+-    FIELD(int, printStats) \
+-    FIELD(int, logCsv) \
+-    FIELD(int, poseSmoothing) \
+-    FIELD(float, poseAlpha) \
+-    FIELD(int, refinePose) \
+-    FIELD(int, angleAsift) \
+-    FIELD(float, asiftAngle) \
+-    FIELD(int, mode) \
+-    FIELD(int, recordSeconds) \
+-    FIELD(int, recordGrayscale) \
+-    FIELD(int, recordPngCompression) \
+-    FIELD(int, recordQueueSize) \
+-    FIELD(int, offlineDetector) \
+-    FIELD(int, offlineFeatures) \
+-    FIELD(float, offlineReferenceScale) \
+-    FIELD(float, offlineFrameScale) \
+-    FIELD(int, offlineMatcher) \
+-    FIELD(int, offlineFlannTrees) \
+-    FIELD(int, offlineFlannChecks) \
+-    FIELD(int, gameEnabled) \
+-    FIELD(int, showAxes) \
+-    FIELD(int, mirrorView) \
+-    FIELD(int, showPath) \
+-    FIELD(float, pathWidth) \
+-    FIELD(std::string, mazeFile) \
+-    FIELD(float, ballRadius) \
+-    FIELD(float, wallHeight) \
+-    FIELD(float, ballGravity) \
+-    FIELD(float, ballDamping) \
+-    FIELD(float, wallBounce) \
+-    FIELD(float, maxBallSpeed) \
+-    FIELD(float, physicsHz) \
+-    FIELD(float, respawnSeconds) \
+-    FIELD(float, lightX) \
+-    FIELD(float, lightY) \
+-    FIELD(float, lightZ) \
+-    FIELD(float, ambientLight) \
+-    FIELD(float, diffuseLight)
+diff --git a/FinalProject/include/app/config_file.hpp b/FinalProject/include/app/config_file.hpp
+index 70e0de8..16dc156 100644
+--- a/FinalProject/include/app/config_file.hpp
++++ b/FinalProject/include/app/config_file.hpp
+@@ -4,9 +4,12 @@
+ #include <opencv2/core/persistence.hpp>
+ #include <string>
+ 
++using namespace std;
++using namespace cv;
++
+ // Load a YAML file as overrides on top of getConfig() defaults.
+ // Also accepts session.yml files with settings nested under app_config.
+-AppConfig loadConfigFile(std::string filename, AppConfig defaults);
++AppConfig loadConfigFile(string filename, AppConfig config);
+ 
+-// Used by the session recorder, so config reading and writing share one field list.
+-void writeAppConfig(cv::FileStorage& file, AppConfig config);
++// Save the settings used for a recording or experiment.
++void writeAppConfig(FileStorage& file, AppConfig config);
+diff --git a/FinalProject/include/app/metrics.hpp b/FinalProject/include/app/metrics.hpp
+deleted file mode 100644
+index 0fdc759..0000000
+--- a/FinalProject/include/app/metrics.hpp
++++ /dev/null
+@@ -1,24 +0,0 @@
+-#pragma once
+-
+-#include "app/config.hpp"
+-#include "app/sample.hpp"
+-#include <fstream>
+-
+-class PerformanceLog {
+-public:
+-    PerformanceLog(AppConfig config, Clock::time_point start);
+-    void write(TrackingSample sample);
+-private:
+-    AppConfig config;
+-    Clock::time_point start;
+-    std::ofstream out;
+-};
+-
+-struct LiveStats {
+-    int rendered = 0, received = 0;
+-    double trackingMs = 0, poseAgeMs = 0;
+-    Clock::time_point start = Clock::now();
+-};
+-
+-LiveStats updateStats(LiveStats stats, TrackingUpdate update, int previousVersion);
+-LiveStats reportStats(LiveStats stats, TrackingUpdate update, int enabled);
+diff --git a/FinalProject/include/app/sample.hpp b/FinalProject/include/app/sample.hpp
+index 08d37b3..20a9874 100644
+--- a/FinalProject/include/app/sample.hpp
++++ b/FinalProject/include/app/sample.hpp
+@@ -3,7 +3,10 @@
+ #include "tracking.hpp"
+ #include <chrono>
+ 
+-using Clock = std::chrono::steady_clock;
++using namespace std;
++using namespace std::chrono;
++
++using Clock = steady_clock;
+ 
+ struct TrackingSample {
+     TrackingResult result;
+diff --git a/FinalProject/include/app/worker.hpp b/FinalProject/include/app/worker.hpp
+index 046068f..d039e71 100644
+--- a/FinalProject/include/app/worker.hpp
++++ b/FinalProject/include/app/worker.hpp
+@@ -2,38 +2,39 @@
+ 
+ #include "app/config.hpp"
+ #include "app/sample.hpp"
+-#include "app/metrics.hpp"
+ #include "evaluation/recorder.hpp"
+ #include <condition_variable>
+ #include <mutex>
+ #include <thread>
+ #include <vector>
+ 
++using namespace std;
++using namespace cv;
++
+ class TrackingWorker {
+ public:
+-    TrackingWorker(TargetTracker tracker, cv::Mat cameraMatrix, AppConfig config, SessionRecorder& recorder, PerformanceLog& log);
+-    void submit(cv::Mat frame, int number, Clock::time_point time);
++    TrackingWorker(TargetTracker tracker, Mat cameraMatrix, AppConfig config, SessionRecorder* recorder = nullptr);
++    void submit(Mat frame, int number, Clock::time_point time);
+     TrackingUpdate latest();
+-    std::vector<TrackingSample> completedResults();
++    vector<TrackingSample> completedResults();
+     void finish();
+     ~TrackingWorker();
+ 
+ private:
+-    TrackingSample process(cv::Mat frame, int number, Clock::time_point time);
++    TrackingSample process(Mat frame, int number, Clock::time_point time);
+     void work();
+     TargetTracker tracker;
+-    cv::Mat cameraMatrix;
++    Mat cameraMatrix;
+     AppConfig config;
+-    SessionRecorder& recorder;
+-    PerformanceLog& log;
+-    std::mutex guard;
+-    std::condition_variable ready;
+-    std::thread thread;
+-    cv::Mat pendingFrame;
++    SessionRecorder* recorder;
++    mutex guard;
++    condition_variable ready;
++    thread workerThread;
++    Mat pendingFrame;
+     Clock::time_point pendingTime;
+     int pendingNumber = -1;
+     bool hasPending = false, stopped = false;
+     TrackingUpdate newest;
+     TrackingResult previousReplayPose;
+-    std::vector<TrackingSample> replayResults;
++    vector<TrackingSample> replayResults;
+ };
+diff --git a/FinalProject/include/axes_renderer.hpp b/FinalProject/include/axes_renderer.hpp
+deleted file mode 100644
+index bd503ac..0000000
+--- a/FinalProject/include/axes_renderer.hpp
++++ /dev/null
+@@ -1,16 +0,0 @@
+-#pragma once
+-
+-#include <glad/gl.h>
+-#include <opencv2/core.hpp>
+-
+-using namespace cv;
+-
+-struct AxesRenderer {
+-    GLuint vao = 0;
+-    GLuint vbo = 0;
+-    GLuint shader = 0;
+-};
+-
+-AxesRenderer createAxes(float boardWidth, float boardHeight);
+-void drawAxes(AxesRenderer& axes, Matx44f pose, Matx44f projection);
+-void cleanupAxes(AxesRenderer& axes);
+diff --git a/FinalProject/include/background_renderer.hpp b/FinalProject/include/background_renderer.hpp
+index 1a0de35..5a9d765 100644
+--- a/FinalProject/include/background_renderer.hpp
++++ b/FinalProject/include/background_renderer.hpp
+@@ -13,5 +13,5 @@ struct BackgroundRenderer {
+ };
+ 
+ BackgroundRenderer createBackground(Mat firstFrame, int mirrorView);
+-void drawBackground(BackgroundRenderer& background, Mat frame);
+-void cleanupBackground(BackgroundRenderer& background);
++void drawBackground(const BackgroundRenderer& background, Mat frame);
++void cleanupBackground(const BackgroundRenderer& background);
+diff --git a/FinalProject/include/calibration.hpp b/FinalProject/include/calibration.hpp
+index c37d3a6..f3c77aa 100644
+--- a/FinalProject/include/calibration.hpp
++++ b/FinalProject/include/calibration.hpp
+@@ -3,8 +3,8 @@
+ #include <opencv2/core.hpp>
+ #include <string>
+ 
+-using namespace cv;
+ using namespace std;
++using namespace cv;
+ 
+ struct Calibration {
+     Mat cameraMatrix;
+diff --git a/FinalProject/include/evaluation/recorder.hpp b/FinalProject/include/evaluation/recorder.hpp
+index b0ffcb6..39756a1 100644
+--- a/FinalProject/include/evaluation/recorder.hpp
++++ b/FinalProject/include/evaluation/recorder.hpp
+@@ -11,17 +11,20 @@
+ #include <unordered_set>
+ #include <string>
+ 
++using namespace std;
++using namespace cv;
++
+ struct RecordedFrame {
+-    cv::Mat image;
++    Mat image;
+     int number = -1;
+-    std::string csvRow;
++    string csvRow;
+ };
+ 
+ class SessionRecorder {
+ public:
+-    explicit SessionRecorder(std::string folder);
+-    bool start(cv::Mat reference, cv::Mat cameraMatrix, AppConfig config, cv::Size size, Clock::time_point now);
+-    bool addFrame(cv::Mat frame, int number, Clock::time_point frameTime, TrackingSample displayed, bool poseShown, double ageMs);
++    explicit SessionRecorder(string folder);
++    bool start(Mat reference, Mat cameraMatrix, AppConfig config, Size size, Clock::time_point now);
++    bool addFrame(Mat frame, int number, Clock::time_point frameTime, TrackingSample displayed, bool poseShown, double ageMs);
+     void addTracking(TrackingSample sample);
+     void finish();
+     bool isRecording();
+@@ -30,9 +33,9 @@ public:
+ 
+ private:
+     void writeImages();
+-    std::string folder;
++    string folder;
+     Clock::time_point startTime;
+-    int duration = 5;
++    int recordSeconds = 5;
+     int queueCapacity = 90;
+     bool grayscale = true;
+     int pngCompression = 0;
+@@ -40,11 +43,11 @@ private:
+     int savedCount = 0, droppedCount = 0, failedCount = 0;
+     int firstFrame = -1, lastFrame = -1;
+     bool started = false, recording = false, stopWriter = false;
+-    std::ofstream framesCsv, trackingCsv;
+-    std::mutex guard;
+-    std::condition_variable ready;
+-    std::deque<RecordedFrame> pending;
+-    std::vector<TrackingSample> results;
+-    std::unordered_set<int> savedFrameNumbers;
+-    std::thread writer;
++    ofstream framesCsv, trackingCsv;
++    mutex guard;
++    condition_variable ready;
++    deque<RecordedFrame> pending;
++    vector<TrackingSample> results;
++    unordered_set<int> savedFrameNumbers;
++    thread writer;
+ };
+diff --git a/FinalProject/include/evaluation/replay_frames.hpp b/FinalProject/include/evaluation/replay_frames.hpp
+index 81b00bc..141da3b 100644
+--- a/FinalProject/include/evaluation/replay_frames.hpp
++++ b/FinalProject/include/evaluation/replay_frames.hpp
+@@ -8,32 +8,35 @@
+ #include <thread>
+ #include <vector>
+ 
++using namespace std;
++using namespace cv;
++
+ struct ReplayFrame {
+     int number = -1;
+     double captureMs = 0;
+-    cv::Mat image;
++    Mat image;
+ };
+ 
+-//Read the recording's timestamps; all geometry stays in undistorted camera coordinates.
+-std::vector<ReplayFrame> loadReplayTimeline(std::string directory);
++// Read the recording's timestamps; all geometry stays in undistorted camera coordinates.
++vector<ReplayFrame> loadReplayTimeline(string directory);
+ 
+-//Read PNGs ahead of the real-time clock, without loading the entire recording into RAM.
++// Read PNGs ahead of the real-time clock, without loading the entire recording into RAM.
+ class ReplayFrameReader {
+ public:
+-    ReplayFrameReader(std::string directory, std::vector<ReplayFrame> timeline);
++    ReplayFrameReader(string directory, vector<ReplayFrame> timeline);
+     bool prime();
+-    bool next(ReplayFrame& frame);
++    ReplayFrame next();
+     ~ReplayFrameReader();
+ 
+ private:
+     void load();
+-    std::string directory;
+-    std::vector<ReplayFrame> timeline;
+-    std::deque<ReplayFrame> buffer;
+-    std::mutex guard;
+-    std::condition_variable ready;
+-    std::thread thread;
+-    std::string error;
++    string directory;
++    vector<ReplayFrame> timeline;
++    deque<ReplayFrame> buffer;
++    mutex guard;
++    condition_variable ready;
++    thread readerThread;
++    string error;
+     bool done = false, stopped = false;
+     static constexpr size_t capacity = 24;
+ };
+diff --git a/FinalProject/include/evaluation/replay_results.hpp b/FinalProject/include/evaluation/replay_results.hpp
+index cc89175..650b3a2 100644
+--- a/FinalProject/include/evaluation/replay_results.hpp
++++ b/FinalProject/include/evaluation/replay_results.hpp
+@@ -4,4 +4,6 @@
+ #include <string>
+ #include <vector>
+ 
+-bool saveReplayTracking(std::string filename, std::vector<TrackingSample> results, Clock::time_point start);
++using namespace std;
++
++bool saveReplayTracking(string filename, vector<TrackingSample> results, Clock::time_point start);
+diff --git a/FinalProject/include/evaluation/session.hpp b/FinalProject/include/evaluation/session.hpp
+index 2432991..aa63091 100644
+--- a/FinalProject/include/evaluation/session.hpp
++++ b/FinalProject/include/evaluation/session.hpp
+@@ -5,5 +5,8 @@
+ #include <string>
+ #include <vector>
+ 
+-bool writeSession(std::string filename, AppConfig config, cv::Mat cameraMatrix, float boardWidth, cv::Size referenceSize, cv::Size frameSize);
+-std::vector<int> loadRecordedFrames(std::string folder);
++using namespace std;
++using namespace cv;
++
++bool writeSession(string filename, AppConfig config, Mat cameraMatrix, float boardWidth, Size referenceSize, Size frameSize);
++vector<int> loadRecordedFrames(string folder);
+diff --git a/FinalProject/include/game/game.hpp b/FinalProject/include/game/game.hpp
+index c23082d..e1df850 100644
+--- a/FinalProject/include/game/game.hpp
++++ b/FinalProject/include/game/game.hpp
+@@ -4,16 +4,21 @@
+ #include "game/physics.hpp"
+ #include <opencv2/core.hpp>
+ 
+-enum GamePhase {READY, PLAYING, RESPAWNING, WON};
++using namespace std;
++using namespace cv;
++
++enum GamePhase {
++    READY, PLAYING, RESPAWNING, WON
++};
+ 
+ struct GameState {
+     GamePhase phase = READY;
+     Ball ball;
+-    cv::Matx33d neutralRotation = cv::Matx33d::eye();
++    Matx33d neutralRotation = Matx33d::eye();
+     float respawnRemaining = 0;
+     float accumulatedTime = 0;
+ };
+ 
+-GameState startGame(const MazeLevel& maze, cv::Mat rvec);
+-GameState updateGame(GameState game, const MazeLevel& maze, const AppConfig& config, cv::Mat rvec, float dt, bool poseValid);
+-std::string gameTitle(GameState game, bool poseValid);
++GameState startGame(const MazeLevel& maze, Mat rvec);
++GameState updateGame(GameState game, const MazeLevel& maze, const AppConfig& config, Mat rvec, float dt, bool poseValid);
++string gameTitle(GameState game, bool poseValid);
+diff --git a/FinalProject/include/game/level.hpp b/FinalProject/include/game/level.hpp
+index 5ba0ca3..570dffd 100644
+--- a/FinalProject/include/game/level.hpp
++++ b/FinalProject/include/game/level.hpp
+@@ -4,22 +4,25 @@
+ #include <string>
+ #include <vector>
+ 
++using namespace std;
++using namespace cv;
++
+ struct Wall {
+-    cv::Rect2f rect;
++    Rect2f rect;
+ };
+ 
+ struct Hole {
+-    cv::Point2f center;
++    Point2f center;
+     float radius = 0;
+ };
+ 
+ struct MazeLevel {
+     float width = 0, height = 0;
+-    cv::Point2f start, goal;
++    Point2f start, goal;
+     float goalRadius = 0;
+-    std::vector<Wall> walls;
+-    std::vector<Hole> holes;
+-    std::vector<cv::Point2f> path;
++    vector<Wall> walls;
++    vector<Hole> holes;
++    vector<Point2f> path;
+ };
+ 
+-MazeLevel loadMaze(std::string path, float boardWidth, float boardHeight);
++MazeLevel loadMaze(string path, float boardWidth, float boardHeight);
+diff --git a/FinalProject/include/game/physics.hpp b/FinalProject/include/game/physics.hpp
+index c765b7a..97ff51b 100644
+--- a/FinalProject/include/game/physics.hpp
++++ b/FinalProject/include/game/physics.hpp
+@@ -3,11 +3,13 @@
+ #include "game/level.hpp"
+ #include <opencv2/core.hpp>
+ 
++using namespace cv;
++
+ struct Ball {
+-    cv::Point2f position;
+-    cv::Vec2f velocity = {0, 0};
++    Point2f position;
++    Vec2f velocity = {0, 0};
+ };
+ 
+-Ball advanceBall(Ball ball, cv::Vec2f acceleration, const MazeLevel& maze, float radius, float damping, float restitution, float maxSpeed, float dt);
++Ball advanceBall(Ball ball, Vec2f acceleration, const MazeLevel& maze, float radius, float damping, float restitution, float maxSpeed, float dt);
+ bool ballInHole(Ball ball, const MazeLevel& maze, float radius);
+ bool ballAtGoal(Ball ball, const MazeLevel& maze, float radius);
+diff --git a/FinalProject/include/rendering/geometry.hpp b/FinalProject/include/rendering/geometry.hpp
+index 92d0951..905f862 100644
+--- a/FinalProject/include/rendering/geometry.hpp
++++ b/FinalProject/include/rendering/geometry.hpp
+@@ -3,6 +3,8 @@
+ #include "game/level.hpp"
+ #include <vector>
+ 
+-std::vector<float> createMazeVertices(const MazeLevel& maze, float wallHeight);
+-std::vector<float> createPathVertices(const MazeLevel& maze, float pathWidth);
+-std::vector<float> createMarbleVertices(float radius);
++using namespace std;
++
++vector<float> createMazeVertices(const MazeLevel& maze, float wallHeight);
++vector<float> createPathVertices(const MazeLevel& maze, float pathWidth);
++vector<float> createMarbleVertices(float radius);
+diff --git a/FinalProject/include/rendering/labyrinth.hpp b/FinalProject/include/rendering/labyrinth.hpp
+index a1fe369..b00c625 100644
+--- a/FinalProject/include/rendering/labyrinth.hpp
++++ b/FinalProject/include/rendering/labyrinth.hpp
+@@ -6,6 +6,8 @@
+ #include <glad/gl.h>
+ #include <opencv2/core.hpp>
+ 
++using namespace cv;
++
+ struct MeshBuffer {
+     GLuint vao = 0, vbo = 0;
+     GLsizei count = 0;
+@@ -19,5 +21,5 @@ struct LabyrinthRenderer {
+ };
+ 
+ LabyrinthRenderer createLabyrinthRenderer(const MazeLevel& maze, const AppConfig& config);
+-void drawLabyrinth(const LabyrinthRenderer& renderer, const GameState& game, const AppConfig& config, cv::Matx44f pose, cv::Matx44f projection);
+-void cleanupLabyrinth(LabyrinthRenderer& renderer);
++void drawLabyrinth(const LabyrinthRenderer& renderer, const GameState& game, const AppConfig& config, Matx44f pose, Matx44f projection);
++void cleanupLabyrinth(const LabyrinthRenderer& renderer);
+diff --git a/FinalProject/include/tracking.hpp b/FinalProject/include/tracking.hpp
+index e6f3246..5cddbff 100644
+--- a/FinalProject/include/tracking.hpp
++++ b/FinalProject/include/tracking.hpp
+@@ -3,12 +3,12 @@
+ #include <opencv2/core.hpp>
+ #include <opencv2/features.hpp>
+ #include <vector>
++#include "app/config.hpp"
+ 
+-using namespace cv;
+ using namespace std;
++using namespace cv;
+ 
+ struct TargetTracker {
+-    Ptr<Feature2D> referenceDetector;
+     Ptr<Feature2D> frameDetector;
+     Ptr<Feature2D> siftDetector;
+     Ptr<Feature2D> asiftDetector;
+@@ -38,15 +38,15 @@ struct TrackingResult {
+     vector<Point2f> corners;
+     int inliers = 0;
+     int matches = 0;
+-    int detectorUsed = 0; //0 SIFT, 1 full ASIFT, 2 reference-only ASIFT
++    int detectorUsed = 0; // 0 SIFT, 1 full ASIFT, 2 reference-only ASIFT
+     double roiFraction = 1.0;
+     double featuresMs = 0;
+     double matchingMs = 0;
+     double geometryMs = 0;
+-    double reprojectionRmse = -1; //PnP reprojection RMSE on RANSAC inlier correspondences, full-frame pixels
++    double reprojectionRmse = -1; // PnP reprojection RMSE on RANSAC inlier correspondences, full-frame pixels
+ };
+ 
+-TargetTracker createTracker(Mat reference, float width, int detectorType, int numFeatures, float referenceScale, int matcherType, int flannTrees, int flannChecks, int useROI, float roiMargin, int roiRecoveryFrames, int refinePose = 0, int angleAsift = 0, float asiftAngle = 75.0f);
++TargetTracker createTracker(Mat reference, AppConfig config);
+ TrackingResult trackTarget(TargetTracker& tracker, Mat frame, Mat cameraMatrix, float frameScale);
+ TrackingResult smoothPose(TrackingResult measured, TrackingResult previous, float alpha);
+ float boardViewingAngle(Mat rvec);
+diff --git a/FinalProject/shaders/axes.frag b/FinalProject/shaders/axes.frag
+deleted file mode 100644
+index ba69f7e..0000000
+--- a/FinalProject/shaders/axes.frag
++++ /dev/null
+@@ -1,8 +0,0 @@
+-#version 330 core
+-
+-in vec3 lineColor;
+-out vec4 color;
+-
+-void main() {
+-    color = vec4(lineColor, 1.0);
+-}
+diff --git a/FinalProject/shaders/axes.vert b/FinalProject/shaders/axes.vert
+deleted file mode 100644
+index ab100b9..0000000
+--- a/FinalProject/shaders/axes.vert
++++ /dev/null
+@@ -1,13 +0,0 @@
+-#version 330 core
+-
+-layout(location = 0) in vec3 position;
+-layout(location = 1) in vec3 vertexColor;
+-out vec3 lineColor;
+-
+-uniform mat4 pose;       //physical target to OpenGL camera coordinates
+-uniform mat4 projection; //calibrated camera projection
+-
+-void main() {
+-    gl_Position = projection * pose * vec4(position, 1.0);
+-    lineColor = vertexColor;
+-}
+diff --git a/FinalProject/shaders/maze.frag b/FinalProject/shaders/maze.frag
+index f3cc798..faab85d 100644
+--- a/FinalProject/shaders/maze.frag
++++ b/FinalProject/shaders/maze.frag
+@@ -11,6 +11,7 @@ uniform float diffuseLight;
+ 
+ void main() {
+     vec3 lightDirection = normalize(lightPosition - cameraPosition);
++    // Surfaces facing the light are brighter.
+     float angleFactor = max(dot(normalize(cameraNormal), lightDirection), 0.0);
+     float intensity = clamp(ambientLight + diffuseLight * angleFactor, 0.0, 1.0);
+     color = vec4(surfaceColor * intensity, 1.0);
+diff --git a/FinalProject/shaders/maze.vert b/FinalProject/shaders/maze.vert
+index febb229..eaeb2c7 100644
+--- a/FinalProject/shaders/maze.vert
++++ b/FinalProject/shaders/maze.vert
+@@ -13,6 +13,7 @@ out vec3 cameraNormal;
+ out vec3 surfaceColor;
+ 
+ void main() {
++    // Move the vertex from the maze into camera coordinates.
+     vec4 world = pose * model * vec4(position, 1.0);
+     cameraPosition = world.xyz;
+     cameraNormal = normalize(mat3(pose * model) * normal);
+diff --git a/FinalProject/src/app/config.cpp b/FinalProject/src/app/config.cpp
+deleted file mode 100644
+index c3c51a3..0000000
+--- a/FinalProject/src/app/config.cpp
++++ /dev/null
+@@ -1,29 +0,0 @@
+-#include "app/config.hpp"
+-#include <iostream>
+-#include <cmath>
+-
+-bool validateConfig(AppConfig config) {
+-    bool valid = config.referenceScale > 0 && config.frameScale > 0 && config.offlineReferenceScale > 0 && config.offlineFrameScale > 0;
+-    valid &= config.detector >= 0 && config.detector <= 2 && config.offlineDetector >= 0 && config.offlineDetector <= 2;
+-    valid &= config.features >= 0 && config.offlineFeatures >= 0;
+-    valid &= config.matcher >= 0 && config.matcher <= 3 && config.offlineMatcher >= 0 && config.offlineMatcher <= 3;
+-    valid &= config.flannTrees >= 1 && config.flannChecks >= 1 && config.offlineFlannTrees >= 1 && config.offlineFlannChecks >= 1;
+-    valid &= config.trackFrames >= 1 && config.trackCycle >= config.trackFrames;
+-    valid &= std::isfinite(config.roiMargin) && config.roiMargin > -0.5f && config.roiMargin <= 2.0f && config.roiRecovery >= 1 && config.maxPoseAge >= 0;
+-    valid &= (config.poseSmoothing == 0 || config.poseSmoothing == 1) && config.poseAlpha > 0 && config.poseAlpha <= 1;
+-    valid &= (config.refinePose == 0 || config.refinePose == 1) && (config.angleAsift == 0 || config.angleAsift == 1);
+-    valid &= config.asiftAngle >= 0 && config.asiftAngle <= 90;
+-    valid &= (config.roi == 0 || config.roi == 1) && (config.threaded == 0 || config.threaded == 1);
+-    valid &= config.mode >= 0 && config.mode <= 2 && config.recordSeconds >= 1;
+-    valid &= (config.mode != 2 || !config.experimentDir.empty()) && (config.recordGrayscale == 0 || config.recordGrayscale == 1);
+-    valid &= config.recordQueueSize >= 1 && config.recordQueueSize <= 2000;
+-    valid &= config.recordPngCompression >= 0 && config.recordPngCompression <= 9;
+-    valid &= (config.gameEnabled == 0 || config.gameEnabled == 1) && (config.showAxes == 0 || config.showAxes == 1) && (config.mirrorView == 0 || config.mirrorView == 1);
+-    valid &= (config.showPath == 0 || config.showPath == 1) && config.pathWidth > 0;
+-    valid &= config.ballRadius > 0 && config.wallHeight > 0 && config.ballGravity >= 0;
+-    valid &= config.ballDamping >= 0 && config.wallBounce >= 0 && config.wallBounce <= 1;
+-    valid &= config.maxBallSpeed > 0 && config.physicsHz >= 30 && config.respawnSeconds >= 0;
+-    valid &= config.ambientLight >= 0 && config.diffuseLight >= 0;
+-    if (!valid) std::cerr << "Invalid settings in main.cpp" << std::endl;
+-    return valid;
+-}
+diff --git a/FinalProject/src/app/config_file.cpp b/FinalProject/src/app/config_file.cpp
+index 4cb8ce0..f4c8042 100644
+--- a/FinalProject/src/app/config_file.cpp
++++ b/FinalProject/src/app/config_file.cpp
+@@ -1,59 +1,144 @@
+ #include "app/config_file.hpp"
+-#include "app/config_fields.hpp"
+-#include <cmath>
+-#include <limits>
+-#include <set>
+-#include <stdexcept>
+ 
+ using namespace std;
+ using namespace cv;
+ 
+-static int readSetting(FileNode node, string name, int) {
+-    if (!node.isInt()) throw runtime_error("Expected integer for '" + name + "'");
+-    return (int)node;
+-}
+-
+-static float readSetting(FileNode node, string name, float) {
+-    if (!node.isInt() && !node.isReal()) throw runtime_error("Expected number for '" + name + "'");
+-    double value = node.real();
+-    if (!isfinite(value) || abs(value) > numeric_limits<float>::max())
+-        throw runtime_error("Invalid numeric value for '" + name + "'");
+-    return (float)value;
+-}
+-
+-static string readSetting(FileNode node, string name, string) {
+-    if (!node.isString()) throw runtime_error("Expected quoted string for '" + name + "'");
+-    return (string)node;
++// Keep the default value when a setting is not listed in the YAML file.
++template <typename T>
++T readSetting(FileNode settings, string name, T value) {
++    FileNode node = settings[name];
++    if (!node.empty()) {
++        node >> value;
++    }
++    return value;
+ }
+ 
+-AppConfig loadConfigFile(string filename, AppConfig defaults) {
++AppConfig loadConfigFile(string filename, AppConfig config) {
+     FileStorage file(filename, FileStorage::READ);
+-    if (!file.isOpened()) throw runtime_error("Cannot open configuration: " + filename);
+     FileNode settings = file["app_config"];
+-    if (settings.empty()) settings = file.root();
+-    if (!settings.isMap()) throw runtime_error("Configuration must be a YAML mapping: " + filename);
+-
+-    set<string> allowed;
+-#define ADD_FIELD(type, name) allowed.insert(#name);
+-    APP_CONFIG_FIELDS(ADD_FIELD)
+-#undef ADD_FIELD
+-    for (auto entry = settings.begin(); entry != settings.end(); ++entry) {
+-        string name = (*entry).name();
+-        if (!allowed.count(name)) throw runtime_error("Unknown configuration parameter: " + name);
++    if (settings.empty()) {
++        settings = file.root();
+     }
+ 
+-    AppConfig config = defaults;
+-#define READ_FIELD(type, name) \
+-    { FileNode value = settings[string(#name)]; if (!value.empty()) config.name = readSetting(value, #name, config.name); }
+-    APP_CONFIG_FIELDS(READ_FIELD)
+-#undef READ_FIELD
++    config.referenceImage = readSetting(settings, "referenceImage", config.referenceImage);
++    config.calibrationFile = readSetting(settings, "calibrationFile", config.calibrationFile);
++    config.recordingDir = readSetting(settings, "recordingDir", config.recordingDir);
++    config.experimentDir = readSetting(settings, "experimentDir", config.experimentDir);
++    config.boardWidth = readSetting(settings, "boardWidth", config.boardWidth);
++    config.cameraIndex = readSetting(settings, "cameraIndex", config.cameraIndex);
++    config.cameraWidth = readSetting(settings, "cameraWidth", config.cameraWidth);
++    config.cameraHeight = readSetting(settings, "cameraHeight", config.cameraHeight);
++    config.cameraFps = readSetting(settings, "cameraFps", config.cameraFps);
++    config.detector = readSetting(settings, "detector", config.detector);
++    config.features = readSetting(settings, "features", config.features);
++    config.referenceScale = readSetting(settings, "referenceScale", config.referenceScale);
++    config.frameScale = readSetting(settings, "frameScale", config.frameScale);
++    config.matcher = readSetting(settings, "matcher", config.matcher);
++    config.flannTrees = readSetting(settings, "flannTrees", config.flannTrees);
++    config.flannChecks = readSetting(settings, "flannChecks", config.flannChecks);
++    config.trackFrames = readSetting(settings, "trackFrames", config.trackFrames);
++    config.trackCycle = readSetting(settings, "trackCycle", config.trackCycle);
++    config.roi = readSetting(settings, "roi", config.roi);
++    config.roiMargin = readSetting(settings, "roiMargin", config.roiMargin);
++    config.roiRecovery = readSetting(settings, "roiRecovery", config.roiRecovery);
++    config.threaded = readSetting(settings, "threaded", config.threaded);
++    config.maxPoseAge = readSetting(settings, "maxPoseAge", config.maxPoseAge);
++    config.poseSmoothing = readSetting(settings, "poseSmoothing", config.poseSmoothing);
++    config.poseAlpha = readSetting(settings, "poseAlpha", config.poseAlpha);
++    config.refinePose = readSetting(settings, "refinePose", config.refinePose);
++    config.angleAsift = readSetting(settings, "angleAsift", config.angleAsift);
++    config.asiftAngle = readSetting(settings, "asiftAngle", config.asiftAngle);
++    config.mode = readSetting(settings, "mode", config.mode);
++    config.recordSeconds = readSetting(settings, "recordSeconds", config.recordSeconds);
++    config.recordGrayscale = readSetting(settings, "recordGrayscale", config.recordGrayscale);
++    config.recordPngCompression = readSetting(settings, "recordPngCompression", config.recordPngCompression);
++    config.recordQueueSize = readSetting(settings, "recordQueueSize", config.recordQueueSize);
++    config.offlineDetector = readSetting(settings, "offlineDetector", config.offlineDetector);
++    config.offlineFeatures = readSetting(settings, "offlineFeatures", config.offlineFeatures);
++    config.offlineReferenceScale = readSetting(settings, "offlineReferenceScale", config.offlineReferenceScale);
++    config.offlineFrameScale = readSetting(settings, "offlineFrameScale", config.offlineFrameScale);
++    config.offlineMatcher = readSetting(settings, "offlineMatcher", config.offlineMatcher);
++    config.offlineFlannTrees = readSetting(settings, "offlineFlannTrees", config.offlineFlannTrees);
++    config.offlineFlannChecks = readSetting(settings, "offlineFlannChecks", config.offlineFlannChecks);
++    config.mirrorView = readSetting(settings, "mirrorView", config.mirrorView);
++    config.showPath = readSetting(settings, "showPath", config.showPath);
++    config.pathWidth = readSetting(settings, "pathWidth", config.pathWidth);
++    config.mazeFile = readSetting(settings, "mazeFile", config.mazeFile);
++    config.ballRadius = readSetting(settings, "ballRadius", config.ballRadius);
++    config.wallHeight = readSetting(settings, "wallHeight", config.wallHeight);
++    config.ballGravity = readSetting(settings, "ballGravity", config.ballGravity);
++    config.ballDamping = readSetting(settings, "ballDamping", config.ballDamping);
++    config.wallBounce = readSetting(settings, "wallBounce", config.wallBounce);
++    config.maxBallSpeed = readSetting(settings, "maxBallSpeed", config.maxBallSpeed);
++    config.physicsHz = readSetting(settings, "physicsHz", config.physicsHz);
++    config.respawnSeconds = readSetting(settings, "respawnSeconds", config.respawnSeconds);
++    config.lightX = readSetting(settings, "lightX", config.lightX);
++    config.lightY = readSetting(settings, "lightY", config.lightY);
++    config.lightZ = readSetting(settings, "lightZ", config.lightZ);
++    config.ambientLight = readSetting(settings, "ambientLight", config.ambientLight);
++    config.diffuseLight = readSetting(settings, "diffuseLight", config.diffuseLight);
+     return config;
+ }
+ 
++// Save the settings alongside the recording so the experiment can be repeated.
+ void writeAppConfig(FileStorage& file, AppConfig config) {
+     file << "app_config" << "{";
+-#define WRITE_FIELD(type, name) file << #name << config.name;
+-    APP_CONFIG_FIELDS(WRITE_FIELD)
+-#undef WRITE_FIELD
++    file << "referenceImage" << config.referenceImage;
++    file << "calibrationFile" << config.calibrationFile;
++    file << "recordingDir" << config.recordingDir;
++    file << "experimentDir" << config.experimentDir;
++    file << "boardWidth" << config.boardWidth;
++    file << "cameraIndex" << config.cameraIndex;
++    file << "cameraWidth" << config.cameraWidth;
++    file << "cameraHeight" << config.cameraHeight;
++    file << "cameraFps" << config.cameraFps;
++    file << "detector" << config.detector;
++    file << "features" << config.features;
++    file << "referenceScale" << config.referenceScale;
++    file << "frameScale" << config.frameScale;
++    file << "matcher" << config.matcher;
++    file << "flannTrees" << config.flannTrees;
++    file << "flannChecks" << config.flannChecks;
++    file << "trackFrames" << config.trackFrames;
++    file << "trackCycle" << config.trackCycle;
++    file << "roi" << config.roi;
++    file << "roiMargin" << config.roiMargin;
++    file << "roiRecovery" << config.roiRecovery;
++    file << "threaded" << config.threaded;
++    file << "maxPoseAge" << config.maxPoseAge;
++    file << "poseSmoothing" << config.poseSmoothing;
++    file << "poseAlpha" << config.poseAlpha;
++    file << "refinePose" << config.refinePose;
++    file << "angleAsift" << config.angleAsift;
++    file << "asiftAngle" << config.asiftAngle;
++    file << "mode" << config.mode;
++    file << "recordSeconds" << config.recordSeconds;
++    file << "recordGrayscale" << config.recordGrayscale;
++    file << "recordPngCompression" << config.recordPngCompression;
++    file << "recordQueueSize" << config.recordQueueSize;
++    file << "offlineDetector" << config.offlineDetector;
++    file << "offlineFeatures" << config.offlineFeatures;
++    file << "offlineReferenceScale" << config.offlineReferenceScale;
++    file << "offlineFrameScale" << config.offlineFrameScale;
++    file << "offlineMatcher" << config.offlineMatcher;
++    file << "offlineFlannTrees" << config.offlineFlannTrees;
++    file << "offlineFlannChecks" << config.offlineFlannChecks;
++    file << "mirrorView" << config.mirrorView;
++    file << "showPath" << config.showPath;
++    file << "pathWidth" << config.pathWidth;
++    file << "mazeFile" << config.mazeFile;
++    file << "ballRadius" << config.ballRadius;
++    file << "wallHeight" << config.wallHeight;
++    file << "ballGravity" << config.ballGravity;
++    file << "ballDamping" << config.ballDamping;
++    file << "wallBounce" << config.wallBounce;
++    file << "maxBallSpeed" << config.maxBallSpeed;
++    file << "physicsHz" << config.physicsHz;
++    file << "respawnSeconds" << config.respawnSeconds;
++    file << "lightX" << config.lightX;
++    file << "lightY" << config.lightY;
++    file << "lightZ" << config.lightZ;
++    file << "ambientLight" << config.ambientLight;
++    file << "diffuseLight" << config.diffuseLight;
+     file << "}";
+ }
+diff --git a/FinalProject/src/app/live.cpp b/FinalProject/src/app/live.cpp
+index 90abb92..81dc677 100644
+--- a/FinalProject/src/app/live.cpp
++++ b/FinalProject/src/app/live.cpp
+@@ -1,7 +1,6 @@
+ #include "app/run.hpp"
+ #include "app/worker.hpp"
+ #include "ar_matrices.hpp"
+-#include "axes_renderer.hpp"
+ #include "background_renderer.hpp"
+ #include "calibration.hpp"
+ #include "opengl_boilerplate.hpp"
+@@ -13,93 +12,115 @@
+ #include <opencv2/opencv.hpp>
+ #include <iostream>
+ 
+-using namespace cv;
+ using namespace std;
++using namespace cv;
++using namespace std::chrono;
+ 
+ int runLive(AppConfig config) {
+     Mat reference = imread(config.referenceImage);
+     Calibration calibration = loadCalibration(config.calibrationFile);
+-    if (reference.empty() || calibration.cameraMatrix.empty()) {cerr << "Missing reference image or calibration" << endl; return -1;}
+-    TargetTracker tracker = createTracker(reference, config.boardWidth, config.detector, config.features, config.referenceScale,
+-        config.matcher, config.flannTrees, config.flannChecks, config.roi, config.roiMargin, config.roiRecovery,
+-        config.refinePose, config.angleAsift, config.asiftAngle);
+-    if (tracker.referenceDescriptors.empty()) {cerr << "No SIFT features in reference" << endl; return -1;}
+-    MazeLevel maze;
+-    if (config.gameEnabled) {
+-        maze = loadMaze(config.mazeFile, tracker.width, tracker.height);
+-        if (maze.width == 0) {cerr << "Could not load maze" << endl; return -1;}
++    TargetTracker tracker = createTracker(reference, config);
++    MazeLevel maze = loadMaze(config.mazeFile, tracker.width, tracker.height);
++    if (maze.width == 0) {
++        cerr << "Could not load maze" << endl;
++        return -1;
+     }
+ 
+     VideoCapture camera(config.cameraIndex, CAP_V4L2);
+     camera.set(CAP_PROP_FOURCC, VideoWriter::fourcc('M', 'J', 'P', 'G'));
+     camera.set(CAP_PROP_FRAME_WIDTH, config.cameraWidth);
+     camera.set(CAP_PROP_FRAME_HEIGHT, config.cameraHeight);
+-    if (config.cameraFps > 0) camera.set(CAP_PROP_FPS, config.cameraFps);
++    camera.set(CAP_PROP_FPS, config.cameraFps);
+     Mat frame;
+     camera >> frame;
+-    if (frame.empty()) {cerr << "Could not capture camera frame" << endl; return -1;}
++    if (frame.empty()) {
++        cerr << "Could not capture camera frame" << endl;
++        return -1;
++    }
+     cout << "Camera: " << frame.cols << " x " << frame.rows << endl;
+ 
+     Mat mapX, mapY;
+     initUndistortRectifyMap(calibration.cameraMatrix, calibration.distCoeffs, Mat(), calibration.cameraMatrix, frame.size(), CV_16SC2, mapX, mapY);
+     Matx44f projection = getProjectionMatrix(calibration.cameraMatrix, frame.size());
+-    if (config.mirrorView) for (int col = 0; col < 4; col++) projection(0, col) *= -1; //Mirror the AR overlay with the camera feed.
++    // Mirror the virtual maze along with the camera image.
++    if (config.mirrorView) {
++        for (int col = 0; col < 4; col++) {
++            projection(0, col) *= -1;
++        }
++    }
+     GLFWwindow* window = setupGL(frame.cols / 2, frame.rows / 2);
+-    if (!window) return -1;
++    if (!window) {
++        return -1;
++    }
+     BackgroundRenderer background = createBackground(frame, config.mirrorView);
+-    AxesRenderer axes = createAxes(tracker.width, tracker.height);
+-    LabyrinthRenderer renderer = config.gameEnabled ? createLabyrinthRenderer(maze, config) : LabyrinthRenderer{};
+-    if ((config.gameEnabled && !renderer.shader) || !background.shader || !axes.shader) {cerr << "Could not load shaders" << endl; return -1;}
++    LabyrinthRenderer renderer = createLabyrinthRenderer(maze, config);
++    if (!renderer.shader || !background.shader) {
++        cerr << "Could not load shaders" << endl;
++        return -1;
++    }
+ 
+     SessionRecorder recorder(config.recordingDir);
+-    PerformanceLog log(config, Clock::now());
+-    TrackingWorker worker(tracker, calibration.cameraMatrix, config, recorder, log);
++    TrackingWorker worker(tracker, calibration.cameraMatrix, config, &recorder);
+     TrackingUpdate newest;
+     TrackingResult filteredPose;
+-    int frameNumber = 0, lastVersion = 0, filteredVersion = 0;
++    int frameNumber = 0, filteredVersion = 0;
+     bool previousR = false, previousSpace = false, previousReset = false;
+     GameState game;
+     string previousTitle;
+     auto previousFrameTime = Clock::now();
+-    LiveStats stats;
+     cout << "SPACE: start/restart | BACKSPACE: reset | R: record " << config.recordSeconds << " seconds | ESC: exit" << endl;
+ 
+     while (!glfwWindowShouldClose(window) && glfwGetKey(window, GLFW_KEY_ESCAPE) != GLFW_PRESS) {
+         camera >> frame;
+-        if (frame.empty()) break;
++        if (frame.empty()) {
++            break;
++        }
+         Mat undistorted;
+         remap(frame, undistorted, mapX, mapY, INTER_LINEAR);
+         auto frameTime = Clock::now();
+ 
+         bool pressedR = glfwGetKey(window, GLFW_KEY_R) == GLFW_PRESS;
+-        if (pressedR && !previousR && !recorder.hasStarted()) recorder.start(reference, calibration.cameraMatrix, config, frame.size(), frameTime);
++        if (pressedR && !previousR && !recorder.hasStarted()) {
++            recorder.start(reference, calibration.cameraMatrix, config, frame.size(), frameTime);
++        }
+         previousR = pressedR;
+-        if (frameNumber % config.trackCycle < config.trackFrames) worker.submit(undistorted, frameNumber, frameTime);
++        // Tracking uses the original, undistorted image, not the mirrored display.
++        if (frameNumber % config.trackCycle < config.trackFrames) {
++            worker.submit(undistorted, frameNumber, frameTime);
++        }
++        // Use the newest completed pose, even if it belongs to an earlier frame.
+         newest = worker.latest();
+         if (newest.version != filteredVersion) {
+             filteredPose = smoothPose(newest.sample.result, filteredPose, config.poseSmoothing ? config.poseAlpha : 1.0f);
+             filteredVersion = newest.version;
+         }
+-        stats = updateStats(stats, newest, lastVersion);
+-        lastVersion = newest.version;
+ 
+-        double ageMs = newest.sample.frameNumber < 0 ? -1 : chrono::duration<double, milli>(Clock::now() - newest.sample.frameTime).count();
++        double ageMs = newest.sample.frameNumber < 0 ? -1 : duration<double, milli>(Clock::now() - newest.sample.frameTime).count();
+         bool poseShown = newest.sample.frameNumber >= 0 && newest.sample.result.found && (!config.maxPoseAge || ageMs <= config.maxPoseAge);
+-        if (!poseShown && config.maxPoseAge && ageMs > config.maxPoseAge) filteredPose = TrackingResult{};
++        if (!poseShown && config.maxPoseAge && ageMs > config.maxPoseAge) {
++            filteredPose = TrackingResult{};
++        }
+         TrackingSample displayed = newest.sample;
+-        if (poseShown) displayed.result = filteredPose;
+-        float dt = chrono::duration<float>(frameTime - previousFrameTime).count();
++        if (poseShown) {
++            displayed.result = filteredPose;
++        }
++        float dt = duration<float>(frameTime - previousFrameTime).count();
+         previousFrameTime = frameTime;
+-        if (config.gameEnabled) {
+-            bool space = glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS;
+-            bool reset = glfwGetKey(window, GLFW_KEY_BACKSPACE) == GLFW_PRESS;
+-            if (reset && !previousReset) game = GameState{};
+-            if (space && !previousSpace && poseShown && (game.phase == READY || game.phase == WON)) game = startGame(maze, displayed.result.rvec);
+-            previousSpace = space;
+-            previousReset = reset;
+-            game = updateGame(game, maze, config, poseShown ? displayed.result.rvec : Mat(), dt, poseShown);
+-            string title = gameTitle(game, poseShown);
+-            if (title != previousTitle) {glfwSetWindowTitle(window, title.c_str()); previousTitle = title;}
++        bool space = glfwGetKey(window, GLFW_KEY_SPACE) == GLFW_PRESS;
++        bool reset = glfwGetKey(window, GLFW_KEY_BACKSPACE) == GLFW_PRESS;
++        if (reset && !previousReset) {
++            game = GameState{};
++        }
++        if (space && !previousSpace && poseShown && (game.phase == READY || game.phase == WON)) {
++            game = startGame(maze, displayed.result.rvec);
++        }
++        previousSpace = space;
++        previousReset = reset;
++        game = updateGame(game, maze, config, poseShown ? displayed.result.rvec : Mat(), dt, poseShown);
++        string title = gameTitle(game, poseShown);
++        if (title != previousTitle) {
++            glfwSetWindowTitle(window, title.c_str());
++            previousTitle = title;
+         }
+ 
+         int width, height;
+@@ -109,21 +130,20 @@ int runLive(AppConfig config) {
+         drawBackground(background, undistorted);
+         if (poseShown) {
+             Matx44f pose = getPoseMatrix(displayed.result.rvec, displayed.result.tvec);
+-            if (config.gameEnabled) drawLabyrinth(renderer, game, config, pose, projection);
+-            if (config.showAxes || !config.gameEnabled) drawAxes(axes, pose, projection);
++            drawLabyrinth(renderer, game, config, pose, projection);
+         }
+         glfwSwapBuffers(window);
+         glfwPollEvents();
+ 
+-        if (recorder.isRecording()) recorder.addFrame(undistorted, frameNumber, frameTime, displayed, poseShown, ageMs);
+-        stats = reportStats(stats, newest, config.printStats);
++        if (recorder.isRecording()) {
++            recorder.addFrame(undistorted, frameNumber, frameTime, displayed, poseShown, ageMs);
++        }
+         frameNumber++;
+     }
+ 
+-    worker.finish(); //All tracking results are complete before the recorder writes the CSV.
++    worker.finish(); // All tracking results are complete before the recorder writes the CSV.
+     recorder.finish();
+-    if (config.gameEnabled) cleanupLabyrinth(renderer);
+-    cleanupAxes(axes);
++    cleanupLabyrinth(renderer);
+     cleanupBackground(background);
+     glfwDestroyWindow(window);
+     glfwTerminate();
+diff --git a/FinalProject/src/app/metrics.cpp b/FinalProject/src/app/metrics.cpp
+deleted file mode 100644
+index d94098e..0000000
+--- a/FinalProject/src/app/metrics.cpp
++++ /dev/null
+@@ -1,50 +0,0 @@
+-#include "app/metrics.hpp"
+-#include <iostream>
+-#include <iomanip>
+-
+-using namespace std;
+-
+-PerformanceLog::PerformanceLog(AppConfig config, Clock::time_point start) : config(config), start(start) {
+-    if (!config.logCsv) return;
+-    out.open("tracking_metrics.csv");
+-    if (out) out << "frame_ready_ms,completed_ms,frame,threaded,roi_enabled,detector,features,reference_scale,frame_scale,matcher,track_frames,track_cycle,found,matches,inliers,reprojection_rmse,roi_fraction,features_ms,matching_ms,geometry_ms,queue_ms,processing_ms,rvec_x,rvec_y,rvec_z,tvec_x,tvec_y,tvec_z,detector_used\n";
+-    else cerr << "Could not open tracking_metrics.csv" << endl;
+-}
+-
+-void PerformanceLog::write(TrackingSample sample) {
+-    if (!out) return;
+-    TrackingResult r = sample.result;
+-    out << chrono::duration<double, milli>(sample.frameTime - start).count() << ',' << chrono::duration<double, milli>(sample.completedTime - start).count() << ',' << sample.frameNumber << ','
+-        << config.threaded << ',' << config.roi << ',' << config.detector << ',' << config.features << ',' << config.referenceScale << ',' << config.frameScale << ','
+-        << config.matcher << ',' << config.trackFrames << ',' << config.trackCycle << ',' << r.found << ',' << r.matches << ',' << r.inliers << ',' << r.reprojectionRmse << ','
+-        << r.roiFraction << ',' << r.featuresMs << ',' << r.matchingMs << ',' << r.geometryMs << ',' << sample.queueMs << ',' << sample.processingMs;
+-    if (r.found) {
+-        for (int i = 0; i < 3; i++) out << ',' << r.rvec.at<double>(i);
+-        for (int i = 0; i < 3; i++) out << ',' << r.tvec.at<double>(i);
+-    } else out << ",,,,,,";
+-    out << ',' << r.detectorUsed << '\n';
+-}
+-
+-LiveStats updateStats(LiveStats stats, TrackingUpdate update, int previousVersion) {
+-    stats.rendered++;
+-    if (update.version != previousVersion && update.sample.frameNumber >= 0) {
+-        stats.received++;
+-        stats.trackingMs += update.sample.processingMs;
+-        stats.poseAgeMs += chrono::duration<double, milli>(Clock::now() - update.sample.frameTime).count();
+-    }
+-    return stats;
+-}
+-
+-LiveStats reportStats(LiveStats stats, TrackingUpdate update, int enabled) {
+-    double elapsed = chrono::duration<double>(Clock::now() - stats.start).count();
+-    if (elapsed < 2.0) return stats;
+-    if (enabled) {
+-        cout << fixed << setprecision(1) << "Render: " << stats.rendered / elapsed << " FPS | Tracking: " << stats.received / elapsed << "/s";
+-        if (stats.received) cout << " | Tracking time: " << stats.trackingMs / stats.received << " ms | Pose age: " << stats.poseAgeMs / stats.received << " ms";
+-        cout << " | Reprojection RMSE: " << update.sample.result.reprojectionRmse << " px"
+-             << " | Frame detector: " << (update.sample.result.detectorUsed == 1 ? "ASIFT" : "SIFT");
+-        if (update.sample.result.found) cout << " | Board angle: " << boardViewingAngle(update.sample.result.rvec) << " deg";
+-        cout << endl;
+-    }
+-    return LiveStats{};
+-}
+diff --git a/FinalProject/src/app/worker.cpp b/FinalProject/src/app/worker.cpp
+index 00b9733..8447043 100644
+--- a/FinalProject/src/app/worker.cpp
++++ b/FinalProject/src/app/worker.cpp
+@@ -1,34 +1,42 @@
+ #include "app/worker.hpp"
+ 
+ using namespace std;
++using namespace cv;
++using namespace std::chrono;
+ 
+-TrackingWorker::TrackingWorker(TargetTracker tracker, cv::Mat cameraMatrix, AppConfig config, SessionRecorder& recorder, PerformanceLog& log)
+-    : tracker(tracker), cameraMatrix(cameraMatrix), config(config), recorder(recorder), log(log) {
+-    if (config.threaded) thread = std::thread([this] {work();});
++TrackingWorker::TrackingWorker(TargetTracker tracker, Mat cameraMatrix, AppConfig config, SessionRecorder* recorder)
++    : tracker(tracker), cameraMatrix(cameraMatrix), config(config), recorder(recorder) {
++    // The main loop can keep rendering while tracking runs here.
++    if (config.threaded) {
++        workerThread = thread([this] {
++            work();
++        });
++    }
+ }
+ 
+-TrackingSample TrackingWorker::process(cv::Mat frame, int number, Clock::time_point time) {
++TrackingSample TrackingWorker::process(Mat frame, int number, Clock::time_point time) {
+     TrackingSample sample;
+     sample.frameNumber = number;
+     sample.frameTime = time;
+     auto started = Clock::now();
+-    sample.queueMs = chrono::duration<double, milli>(started - time).count();
++    sample.queueMs = duration<double, milli>(started - time).count();
+     sample.result = trackTarget(tracker, frame, cameraMatrix, config.frameScale);
+     sample.completedTime = Clock::now();
+-    sample.processingMs = chrono::duration<double, milli>(sample.completedTime - started).count();
++    sample.processingMs = duration<double, milli>(sample.completedTime - started).count();
+     if (config.mode == 2) {
+-        //Replay publishes and evaluates exactly the same filtered pose.
++        // Replay publishes and evaluates exactly the same filtered pose.
+         sample.result = smoothPose(sample.result, previousReplayPose, config.poseSmoothing ? config.poseAlpha : 1.0f);
+         previousReplayPose = sample.result;
+         lock_guard<mutex> lock(guard);
+         replayResults.push_back(sample);
+     }
+-    recorder.addTracking(sample);
+-    log.write(sample);
++    if (recorder) {
++        recorder->addTracking(sample);
++    }
+     return sample;
+ }
+ 
+-void TrackingWorker::submit(cv::Mat frame, int number, Clock::time_point time) {
++void TrackingWorker::submit(Mat frame, int number, Clock::time_point time) {
+     if (!config.threaded) {
+         TrackingSample sample = process(frame, number, time);
+         newest.sample = sample;
+@@ -37,7 +45,7 @@ void TrackingWorker::submit(cv::Mat frame, int number, Clock::time_point time) {
+     }
+     {
+         lock_guard<mutex> lock(guard);
+-        pendingFrame = frame; //Immutable frame buffer; replace any frame still waiting.
++        pendingFrame = frame; // Immutable frame buffer; replace any frame still waiting.
+         pendingNumber = number;
+         pendingTime = time;
+         hasPending = true;
+@@ -57,13 +65,15 @@ TrackingUpdate TrackingWorker::latest() {
+ 
+ void TrackingWorker::work() {
+     while (true) {
+-        cv::Mat frame;
++        Mat frame;
+         int number;
+         Clock::time_point time;
+         {
+             unique_lock<mutex> lock(guard);
+             ready.wait(lock, [this] {return stopped || hasPending;});
+-            if (stopped) break;
++            if (stopped) {
++                break;
++            }
+             frame = pendingFrame;
+             number = pendingNumber;
+             time = pendingTime;
+@@ -79,13 +89,17 @@ void TrackingWorker::work() {
+ }
+ 
+ void TrackingWorker::finish() {
+-    if (!config.threaded || !thread.joinable()) return;
++    if (!config.threaded || !workerThread.joinable()) {
++        return;
++    }
+     {
+         lock_guard<mutex> lock(guard);
+         stopped = true;
+     }
+     ready.notify_one();
+-    thread.join();
++    workerThread.join();
+ }
+ 
+-TrackingWorker::~TrackingWorker() {finish();}
++TrackingWorker::~TrackingWorker() {
++    finish();
++}
+diff --git a/FinalProject/src/ar_matrices.cpp b/FinalProject/src/ar_matrices.cpp
+index bc12b46..4fb0200 100644
+--- a/FinalProject/src/ar_matrices.cpp
++++ b/FinalProject/src/ar_matrices.cpp
+@@ -3,15 +3,15 @@
+ #include <opencv2/calib3d.hpp>
+ 
+ Matx44f getProjectionMatrix(Mat cameraMatrix, Size imageSize) {
+-    //Projection from calibrated camera intrinsics, rather than an approximate focal length.
+-    //The camera background is undistorted, so it follows the same pinhole projection.
++    // Projection from calibrated camera intrinsics, rather than an approximate focal length.
++    // The camera background is undistorted, so it follows the same pinhole projection.
+     float fx = cameraMatrix.at<double>(0, 0);
+     float fy = cameraMatrix.at<double>(1, 1);
+     float skew = cameraMatrix.at<double>(0, 1);
+     float cx = cameraMatrix.at<double>(0, 2);
+     float cy = cameraMatrix.at<double>(1, 2);
+     float w = imageSize.width, h = imageSize.height;
+-    float near = 1.0f, far = 5000.0f; //millimetres, same units as the printed target
++    float near = 1.0f, far = 5000.0f; // millimetres, same units as the printed target
+ 
+     return Matx44f(
+          2*fx/w, -2*skew/w, 1-2*cx/w,                     0,
+@@ -22,15 +22,17 @@ Matx44f getProjectionMatrix(Mat cameraMatrix, Size imageSize) {
+ }
+ 
+ Matx44f getPoseMatrix(Mat rvec, Mat tvec) {
+-    //OpenCV camera: X right, Y down, Z forward.
+-    //OpenGL camera: X right, Y up, Z backwards. Flip Y and Z camera axes.
++    // OpenCV camera: X right, Y down, Z forward.
++    // OpenGL camera: X right, Y up, Z backwards. Flip Y and Z camera axes.
+     Mat rotation;
+     Rodrigues(rvec, rotation);
+ 
+     Matx44f pose = Matx44f::eye();
+     for (int row = 0; row < 3; row++) {
+         float sign = row == 0 ? 1.0f : -1.0f;
+-        for (int col = 0; col < 3; col++) pose(row, col) = sign * rotation.at<double>(row, col);
++        for (int col = 0; col < 3; col++) {
++            pose(row, col) = sign * rotation.at<double>(row, col);
++        }
+         pose(row, 3) = sign * tvec.at<double>(row);
+     }
+     return pose;
+diff --git a/FinalProject/src/axes_renderer.cpp b/FinalProject/src/axes_renderer.cpp
+deleted file mode 100644
+index 8246ea5..0000000
+--- a/FinalProject/src/axes_renderer.cpp
++++ /dev/null
+@@ -1,55 +0,0 @@
+-#include "axes_renderer.hpp"
+-#include "shader.hpp"
+-
+-#include <algorithm>
+-#include <vector>
+-
+-using namespace std;
+-
+-AxesRenderer createAxes(float boardWidth, float boardHeight) {
+-    AxesRenderer axes;
+-    axes.shader = loadShaderProgram("../shaders/axes.vert", "../shaders/axes.frag");
+-    if (!axes.shader) return axes;
+-
+-    float length = min(boardWidth, boardHeight) * 0.35f;
+-    //Each vertex: XYZ position (mm) and RGB color.
+-    //Reference image origin is its top-left corner: X right, Y down, -Z out of the board.
+-    vector<float> vertices = {
+-        0,0,0,  1,0,0,    length,0,0,  1,0,0,       //X red
+-        0,0,0,  0,1,0,    0,length,0,  0,1,0,       //Y green
+-        0,0,0,  0.2f,0.5f,1,    0,0,-length,  0.2f,0.5f,1, //Z blue
+-
+-        //Outline of the tracked image, to visualize alignment with the physical target.
+-        0,0,0,                 1,1,1,    boardWidth,0,0,           1,1,1,
+-        boardWidth,0,0,        1,1,1,    boardWidth,boardHeight,0, 1,1,1,
+-        boardWidth,boardHeight,0,1,1,1, 0,boardHeight,0,          1,1,1,
+-        0,boardHeight,0,       1,1,1,    0,0,0,                    1,1,1
+-    };
+-
+-    glGenVertexArrays(1, &axes.vao);
+-    glGenBuffers(1, &axes.vbo);
+-    glBindVertexArray(axes.vao);
+-    glBindBuffer(GL_ARRAY_BUFFER, axes.vbo);
+-    glBufferData(GL_ARRAY_BUFFER, vertices.size()*sizeof(float), vertices.data(), GL_STATIC_DRAW);
+-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6*sizeof(float), nullptr);
+-    glEnableVertexAttribArray(0);
+-    glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 6*sizeof(float), (void*)(3*sizeof(float)));
+-    glEnableVertexAttribArray(1);
+-    return axes;
+-}
+-
+-void drawAxes(AxesRenderer& axes, Matx44f pose, Matx44f projection) {
+-    glEnable(GL_DEPTH_TEST);
+-    glUseProgram(axes.shader);
+-    //Matx44f is row-major; OpenGL wants column-major, so transpose on upload.
+-    glUniformMatrix4fv(glGetUniformLocation(axes.shader, "pose"), 1, GL_TRUE, pose.val);
+-    glUniformMatrix4fv(glGetUniformLocation(axes.shader, "projection"), 1, GL_TRUE, projection.val);
+-    glBindVertexArray(axes.vao);
+-    glDrawArrays(GL_LINES, 0, 14);
+-}
+-
+-void cleanupAxes(AxesRenderer& axes) {
+-    glDeleteBuffers(1, &axes.vbo);
+-    glDeleteVertexArrays(1, &axes.vao);
+-    glDeleteProgram(axes.shader);
+-}
+diff --git a/FinalProject/src/background_renderer.cpp b/FinalProject/src/background_renderer.cpp
+index 474b684..0730df5 100644
+--- a/FinalProject/src/background_renderer.cpp
++++ b/FinalProject/src/background_renderer.cpp
+@@ -4,16 +4,22 @@
+ BackgroundRenderer createBackground(Mat firstFrame, int mirrorView) {
+     BackgroundRenderer background;
+     background.shader = loadShaderProgram("../shaders/background.vert", "../shaders/background.frag");
+-    if (!background.shader) return background;
++    if (!background.shader) {
++        return background;
++    }
+ 
+-    //Full-screen quad (two triangles), taken from the Assignment 1 renderer.
++    // Full-screen quad (two triangles), taken from the Assignment 1 renderer.
+     float vertices[] = {
+         -1,-1, 0,  0,1,    1,-1, 0,  1,1,    1, 1, 0,  1,0,
+         -1,-1, 0,  0,1,    1, 1, 0,  1,0,   -1, 1, 0,  0,0
+     };
+ 
+-    //Mirror only the displayed image, not the frames used for tracking.
+-    if (mirrorView) for (int i = 0; i < 6; i++) vertices[i * 5 + 3] = 1.0f - vertices[i * 5 + 3];
++    // Mirror only the displayed image, not the frames used for tracking.
++    if (mirrorView) {
++        for (int i = 0; i < 6; i++) {
++            vertices[i * 5 + 3] = 1.0f - vertices[i * 5 + 3];
++        }
++    }
+ 
+     glGenVertexArrays(1, &background.vao);
+     glGenBuffers(1, &background.vbo);
+@@ -39,7 +45,7 @@ BackgroundRenderer createBackground(Mat firstFrame, int mirrorView) {
+     return background;
+ }
+ 
+-void drawBackground(BackgroundRenderer& background, Mat frame) {
++void drawBackground(const BackgroundRenderer& background, Mat frame) {
+     glDisable(GL_DEPTH_TEST);
+     glUseProgram(background.shader);
+     glActiveTexture(GL_TEXTURE0);
+@@ -51,7 +57,7 @@ void drawBackground(BackgroundRenderer& background, Mat frame) {
+     glDrawArrays(GL_TRIANGLES, 0, 6);
+ }
+ 
+-void cleanupBackground(BackgroundRenderer& background) {
++void cleanupBackground(const BackgroundRenderer& background) {
+     glDeleteTextures(1, &background.texture);
+     glDeleteBuffers(1, &background.vbo);
+     glDeleteVertexArrays(1, &background.vao);
+diff --git a/FinalProject/src/calibration.cpp b/FinalProject/src/calibration.cpp
+index 112d99c..600e1dc 100644
+--- a/FinalProject/src/calibration.cpp
++++ b/FinalProject/src/calibration.cpp
+@@ -3,6 +3,7 @@
+ #include <opencv2/core/persistence.hpp>
+ 
+ Calibration loadCalibration(string filename) {
++    // Use the intrinsics and distortion coefficients from camera calibration.
+     FileStorage file(filename, FileStorage::READ);
+     Calibration calibration;
+ 
+diff --git a/FinalProject/src/evaluation/offline.cpp b/FinalProject/src/evaluation/offline.cpp
+index 2bc625e..4df7b3a 100644
+--- a/FinalProject/src/evaluation/offline.cpp
++++ b/FinalProject/src/evaluation/offline.cpp
+@@ -14,11 +14,15 @@
+ 
+ using namespace std;
+ using namespace cv;
++using namespace std::filesystem;
+ 
+ int runOffline(AppConfig config) {
+     string directory = config.recordingDir;
+     FileStorage meta(directory + "/session.yml", FileStorage::READ);
+-    if (!meta.isOpened()) {cerr << "Missing recording: " << directory << "/session.yml" << endl; return -1;}
++    if (!meta.isOpened()) {
++        cerr << "Missing recording: " << directory << "/session.yml" << endl;
++        return -1;
++    }
+     Mat cameraMatrix;
+     float boardWidth;
+     meta["camera_matrix"] >> cameraMatrix;
+@@ -26,11 +30,14 @@ int runOffline(AppConfig config) {
+     meta.release();
+     Mat reference = imread(directory + "/reference.png");
+     vector<int> frames = loadRecordedFrames(directory);
+-    if (reference.empty() || cameraMatrix.empty() || frames.empty()) {cerr << "Recording missing reference, calibration or frames" << endl; return -1;}
++    if (reference.empty() || cameraMatrix.empty() || frames.empty()) {
++        cerr << "Recording missing reference, calibration or frames" << endl;
++        return -1;
++    }
+ 
+     string outputPath = directory + "/reference_poses.csv";
+     string settingsPath = directory + "/reference_session.yml";
+-    bool resume = filesystem::exists(outputPath);
++    bool resume = exists(outputPath);
+     unordered_set<int> completed;
+     if (resume) {
+         FileStorage saved(settingsPath, FileStorage::READ);
+@@ -63,7 +70,9 @@ int runOffline(AppConfig config) {
+             return -1;
+         }
+         while (getline(oldResults, row)) {
+-            if (row.empty()) continue;
++            if (row.empty()) {
++                continue;
++            }
+             if (count(row.begin(), row.end(), ',') != 17) {
+                 cerr << "Incomplete row in reference_poses.csv. Repair its final row before resuming." << endl;
+                 return -1;
+@@ -80,33 +89,71 @@ int runOffline(AppConfig config) {
+     }
+     cout << "Building offline ASIFT reference, features=" << config.offlineFeatures << ", matcher=" << config.offlineMatcher
+          << ", already processed=" << completed.size() << endl;
+-    TargetTracker tracker = createTracker(reference, boardWidth, config.offlineDetector, config.offlineFeatures, config.offlineReferenceScale,
+-        config.offlineMatcher, config.offlineFlannTrees, config.offlineFlannChecks, 0, 0, 1, 1); //Always refine the offline reference.
+-    if (tracker.referenceDescriptors.empty()) {cerr << "No reference features" << endl; return -1;}
++    // Use the slower settings for the reference poses, without the live ROI.
++    AppConfig offline = config;
++    offline.boardWidth = boardWidth;
++    offline.detector = config.offlineDetector;
++    offline.features = config.offlineFeatures;
++    offline.referenceScale = config.offlineReferenceScale;
++    offline.matcher = config.offlineMatcher;
++    offline.flannTrees = config.offlineFlannTrees;
++    offline.flannChecks = config.offlineFlannChecks;
++    offline.roi = 0;
++    offline.refinePose = 1;
++    offline.angleAsift = 0;
++    TargetTracker tracker = createTracker(reference, offline);
++    if (tracker.referenceDescriptors.empty()) {
++        cerr << "No reference features" << endl;
++        return -1;
++    }
+     ofstream output(outputPath, resume ? ios::app : ios::out);
+-    if (!output) {cerr << "Could not write reference_poses.csv" << endl; return -1;}
++    if (!output) {
++        cerr << "Could not write reference_poses.csv" << endl;
++        return -1;
++    }
+     output << setprecision(10);
+-    if (!resume) output << "frame,found,inliers,reprojection_rmse,rvec_x,rvec_y,rvec_z,tvec_x,tvec_y,tvec_z,c0x,c0y,c1x,c1y,c2x,c2y,c3x,c3y\n";
++    if (!resume) {
++        output << "frame,found,inliers,reprojection_rmse,rvec_x,rvec_y,rvec_z,tvec_x,tvec_y,tvec_z,c0x,c0y,c1x,c1y,c2x,c2y,c3x,c3y\n";
++    }
+     int processed = 0, found = 0;
+     for (int number : frames) {
+-        if (completed.count(number)) {processed++; continue;}
++        if (completed.count(number)) {
++            processed++;
++            continue;
++        }
+         ostringstream filename;
+         filename << directory << "/frames/" << setw(6) << setfill('0') << number << ".png";
+         Mat frame = imread(filename.str());
+-        TrackingResult result;
+-        if (!frame.empty()) result = trackTarget(tracker, frame, cameraMatrix, config.offlineFrameScale);
++        if (frame.empty()) {
++            cerr << "Could not read " << filename.str() << endl;
++            return -1;
++        }
++        TrackingResult result = trackTarget(tracker, frame, cameraMatrix, config.offlineFrameScale);
+         output << number << ',' << result.found << ',' << result.inliers << ',' << result.reprojectionRmse;
+         if (result.found) {
+             vector<Point2f> corners = projectBoardCorners(result, tracker.width, tracker.height, cameraMatrix);
+-            for (int i = 0; i < 3; i++) output << ',' << result.rvec.at<double>(i);
+-            for (int i = 0; i < 3; i++) output << ',' << result.tvec.at<double>(i);
+-            for (Point2f corner : corners) output << ',' << corner.x << ',' << corner.y;
++            for (int i = 0; i < 3; i++) {
++                output << ',' << result.rvec.at<double>(i);
++            }
++            for (int i = 0; i < 3; i++) {
++                output << ',' << result.tvec.at<double>(i);
++            }
++            for (Point2f corner : corners) {
++                output << ',' << corner.x << ',' << corner.y;
++            }
+             found++;
+-        } else output << ",,,,,,,,,,,,,,"; //6 pose fields + 8 corner fields
+-        output << '\n' << flush; //Persist progress after each expensive frame.
+-        if (!output) {cerr << "Could not save offline reference progress" << endl; return -1;}
++        } else {
++            output << ",,,,,,,,,,,,,,";
++        } // 6 pose fields + 8 corner fields
++        output << '\n' << flush; // Persist progress after each expensive frame.
++        if (!output) {
++            cerr << "Could not save offline reference progress" << endl;
++            return -1;
++        }
+         processed++;
+-        if (processed % 10 == 0 || processed == (int)frames.size()) cout << "Offline reference: " << processed << "/" << frames.size() << " frames, " << found << " poses\r" << flush;
++        if (processed % 10 == 0 || processed == (int)frames.size()) {
++            cout << "Offline reference: " << processed << "/" << frames.size() << " frames, " << found << " poses\r" << flush;
++        }
+     }
+     cout << "\nSaved " << outputPath << endl;
+     return 0;
+diff --git a/FinalProject/src/evaluation/recorder.cpp b/FinalProject/src/evaluation/recorder.cpp
+index 616ea01..7dea28f 100644
+--- a/FinalProject/src/evaluation/recorder.cpp
++++ b/FinalProject/src/evaluation/recorder.cpp
+@@ -9,32 +9,48 @@
+ 
+ using namespace std;
+ using namespace cv;
++using namespace std::chrono;
++using namespace std::filesystem;
+ 
+-SessionRecorder::SessionRecorder(string folder) : folder(folder) {}
++SessionRecorder::SessionRecorder(string folder) : folder(folder) {
++}
+ 
+ bool SessionRecorder::start(Mat reference, Mat cameraMatrix, AppConfig config, Size size, Clock::time_point now) {
+-    if (started) return false;
+-    if (filesystem::exists(folder) && !filesystem::is_empty(folder)) {
++    if (started) {
++        return false;
++    }
++    if (exists(folder) && !is_empty(folder)) {
+         cerr << "Recording directory is not empty; choose a new recordingDir: " << folder << endl;
+         return false;
+     }
+     try {
+-        filesystem::create_directories(folder + "/frames");
+-        if (!imwrite(folder + "/reference.png", reference)) return false;
+-        if (!writeSession(folder + "/session.yml", config, cameraMatrix, config.boardWidth, reference.size(), size)) return false;
++        create_directories(folder + "/frames");
++        if (!imwrite(folder + "/reference.png", reference)) {
++            return false;
++        }
++        if (!writeSession(folder + "/session.yml", config, cameraMatrix, config.boardWidth, reference.size(), size)) {
++            return false;
++        }
+         framesCsv.open(folder + "/frames.csv");
+         trackingCsv.open(folder + "/live_tracking.csv");
+-        if (!framesCsv || !trackingCsv) return false;
++        if (!framesCsv || !trackingCsv) {
++            return false;
++        }
+         ofstream lock(folder + "/recording.lock");
+-        if (!lock) return false;
++        if (!lock) {
++            return false;
++        }
+         lock << "Recording is in progress; wait for the program to exit cleanly.\n";
+-    } catch (const exception& error) {cerr << "Could not start recording: " << error.what() << endl; return false;}
++    } catch (const exception& error) {
++        cerr << "Could not start recording: " << error.what() << endl;
++        return false;
++    }
+     framesCsv << "frame,capture_ms,pose_source_frame,pose_found,pose_age_ms,rvec_x,rvec_y,rvec_z,tvec_x,tvec_y,tvec_z\n";
+     trackingCsv << "frame,capture_ms,completed_ms,found,matches,inliers,reprojection_rmse,features_ms,matching_ms,geometry_ms,queue_ms,processing_ms,rvec_x,rvec_y,rvec_z,tvec_x,tvec_y,tvec_z,detector_used\n";
+     framesCsv << setprecision(10);
+     trackingCsv << setprecision(10);
+     startTime = now;
+-    duration = config.recordSeconds;
++    recordSeconds = config.recordSeconds;
+     queueCapacity = config.recordQueueSize;
+     grayscale = config.recordGrayscale;
+     pngCompression = config.recordPngCompression;
+@@ -42,43 +58,60 @@ bool SessionRecorder::start(Mat reference, Mat cameraMatrix, AppConfig config, S
+         lock_guard<mutex> lock(guard);
+         started = recording = true;
+     }
+-    writer = thread([this] {writeImages();});
+-    cout << "Recording " << duration << " seconds to " << folder << (grayscale ? " (lossless grayscale PNG)" : " (lossless color PNG)") << endl;
++    // Save images on a separate thread so recording does not slow down tracking.
++    writer = thread([this] {
++        writeImages();
++    });
++    cout << "Recording " << recordSeconds << " seconds to " << folder << (grayscale ? " (lossless grayscale PNG)" : " (lossless color PNG)") << endl;
+     return true;
+ }
+ 
+ bool SessionRecorder::addFrame(Mat frame, int number, Clock::time_point frameTime, TrackingSample displayed, bool poseShown, double ageMs) {
+     {
+         lock_guard<mutex> lock(guard);
+-        if (!recording) return false;
+-        if (chrono::duration<double>(frameTime - startTime).count() >= duration) {
++        if (!recording) {
++            return false;
++        }
++        if (duration<double>(frameTime - startTime).count() >= recordSeconds) {
+             recording = false;
+             durationReached = true;
+             cout << "Recording duration reached. Saving the remaining queued images; exit normally to finalize." << endl;
+             return false;
+         }
+-        if ((int)pending.size() >= queueCapacity) {
+-            droppedCount++;
+-            if (droppedCount == 1) cerr << "Recording writer is falling behind. Dropping excess frames (adjust recordQueueSize or use grayscale)." << endl;
+-            return false;
+-        }
+     }
+     Mat image;
+-    if (grayscale && frame.channels() == 3) cvtColor(frame, image, COLOR_BGR2GRAY);
+-    else image = frame.clone();
++    if (grayscale && frame.channels() == 3) {
++        cvtColor(frame, image, COLOR_BGR2GRAY);
++    } else {
++        image = frame.clone();
++    }
+     ostringstream line;
+-    line << setprecision(10) << number << ',' << chrono::duration<double, milli>(frameTime - startTime).count() << ',' << displayed.frameNumber << ',' << poseShown << ',' << ageMs;
++    line << setprecision(10) << number << ',' << duration<double, milli>(frameTime - startTime).count() << ',' << displayed.frameNumber << ',' << poseShown << ',' << ageMs;
+     if (poseShown) {
+-        for (int i = 0; i < 3; i++) line << ',' << displayed.result.rvec.at<double>(i);
+-        for (int i = 0; i < 3; i++) line << ',' << displayed.result.tvec.at<double>(i);
+-    } else line << ",,,,,,";
++        for (int i = 0; i < 3; i++) {
++            line << ',' << displayed.result.rvec.at<double>(i);
++        }
++        for (int i = 0; i < 3; i++) {
++            line << ',' << displayed.result.tvec.at<double>(i);
++        }
++    } else {
++        line << ",,,,,,";
++    }
+     {
+         lock_guard<mutex> lock(guard);
+-        if (!recording) return false;
+-        if ((int)pending.size() >= queueCapacity) {droppedCount++; return false;}
+-        if (firstFrame < 0) firstFrame = number;
++        if (!recording) {
++            return false;
++        }
++        // Do not block the camera loop if saving images cannot keep up.
++        if ((int)pending.size() >= queueCapacity) {
++            droppedCount++;
++            return false;
++        }
++        if (firstFrame < 0) {
++            firstFrame = number;
++        }
+         lastFrame = number;
+-        pending.push_back({std::move(image), number, line.str()});
++        pending.push_back({move(image), number, line.str()});
+     }
+     ready.notify_one();
+     return true;
+@@ -86,7 +119,9 @@ bool SessionRecorder::addFrame(Mat frame, int number, Clock::time_point frameTim
+ 
+ void SessionRecorder::addTracking(TrackingSample sample) {
+     lock_guard<mutex> lock(guard);
+-    if (started && (recording || firstFrame < 0 || sample.frameNumber <= lastFrame)) results.push_back(sample);
++    if (started && (recording || firstFrame < 0 || sample.frameNumber <= lastFrame)) {
++        results.push_back(sample);
++    }
+ }
+ 
+ void SessionRecorder::writeImages() {
+@@ -95,8 +130,10 @@ void SessionRecorder::writeImages() {
+         {
+             unique_lock<mutex> lock(guard);
+             ready.wait(lock, [this] {return stopWriter || !pending.empty();});
+-            if (pending.empty() && stopWriter) break;
+-            frame = std::move(pending.front());
++            if (pending.empty() && stopWriter) {
++                break;
++            }
++            frame = move(pending.front());
+             pending.pop_front();
+         }
+         ostringstream name;
+@@ -105,20 +142,22 @@ void SessionRecorder::writeImages() {
+         bool saved = false;
+         try {
+             if (imwrite(temporary, frame.image, {IMWRITE_PNG_COMPRESSION, pngCompression})) {
+-                filesystem::rename(temporary, filename);
++                rename(temporary, filename);
+                 saved = true;
+             }
+         } catch (const exception& error) {
+-            if (failedCount < 3) cerr << "Failed writing " << filename << ": " << error.what() << endl;
++            if (failedCount < 3) {
++                cerr << "Failed writing " << filename << ": " << error.what() << endl;
++            }
+         }
+         if (saved) {
+-            framesCsv << frame.csvRow << '\n'; //Never list a frame until its complete image is on disk.
++            framesCsv << frame.csvRow << '\n'; // Never list a frame until its complete image is on disk.
+             savedFrameNumbers.insert(frame.number);
+             savedCount++;
+         } else {
+             failedCount++;
+             error_code ignored;
+-            filesystem::remove(temporary, ignored);
++            remove(temporary, ignored);
+             lock_guard<mutex> lock(guard);
+             recording = false;
+         }
+@@ -126,24 +165,36 @@ void SessionRecorder::writeImages() {
+ }
+ 
+ void SessionRecorder::finish() {
+-    if (!started) return;
++    if (!started) {
++        return;
++    }
+     {
+         lock_guard<mutex> lock(guard);
+         recording = false;
+         stopWriter = true;
+     }
+     ready.notify_one();
+-    if (writer.joinable()) writer.join();
++    if (writer.joinable()) {
++        writer.join();
++    }
+     for (TrackingSample sample : results) {
+-        if (!savedFrameNumbers.count(sample.frameNumber)) continue;
++        if (!savedFrameNumbers.count(sample.frameNumber)) {
++            continue;
++        }
+         TrackingResult r = sample.result;
+-        trackingCsv << sample.frameNumber << ',' << chrono::duration<double, milli>(sample.frameTime - startTime).count() << ','
+-            << chrono::duration<double, milli>(sample.completedTime - startTime).count() << ',' << r.found << ',' << r.matches << ',' << r.inliers << ','
++        trackingCsv << sample.frameNumber << ',' << duration<double, milli>(sample.frameTime - startTime).count() << ','
++            << duration<double, milli>(sample.completedTime - startTime).count() << ',' << r.found << ',' << r.matches << ',' << r.inliers << ','
+             << r.reprojectionRmse << ',' << r.featuresMs << ',' << r.matchingMs << ',' << r.geometryMs << ',' << sample.queueMs << ',' << sample.processingMs;
+         if (r.found) {
+-            for (int i = 0; i < 3; i++) trackingCsv << ',' << r.rvec.at<double>(i);
+-            for (int i = 0; i < 3; i++) trackingCsv << ',' << r.tvec.at<double>(i);
+-        } else trackingCsv << ",,,,,,";
++            for (int i = 0; i < 3; i++) {
++                trackingCsv << ',' << r.rvec.at<double>(i);
++            }
++            for (int i = 0; i < 3; i++) {
++                trackingCsv << ',' << r.tvec.at<double>(i);
++            }
++        } else {
++            trackingCsv << ",,,,,,";
++        }
+         trackingCsv << ',' << r.detectorUsed << '\n';
+     }
+     framesCsv.close();
+@@ -154,12 +205,21 @@ void SessionRecorder::finish() {
+            << "\ndropped_frames: " << droppedCount << "\nfailed_writes: " << failedCount << "\n";
+     status.close();
+     error_code ignored;
+-    filesystem::remove(folder + "/recording.lock", ignored);
++    remove(folder + "/recording.lock", ignored);
+     cout << "Saved " << savedCount << " frames in " << folder << ". Dropped: " << droppedCount << ", failed writes: " << failedCount << endl;
+-    if (!complete) cerr << "WARNING: Recording was incomplete or lost frames. See recording_status.yml." << endl;
++    if (!complete) {
++        cerr << "WARNING: Recording was incomplete or lost frames. See recording_status.yml." << endl;
++    }
+     started = false;
+ }
+ 
+-bool SessionRecorder::isRecording() {lock_guard<mutex> lock(guard); return recording;}
+-bool SessionRecorder::hasStarted() {return started;}
+-SessionRecorder::~SessionRecorder() {finish();}
++bool SessionRecorder::isRecording() {
++    lock_guard<mutex> lock(guard);
++    return recording;
++}
++bool SessionRecorder::hasStarted() {
++    return started;
++}
++SessionRecorder::~SessionRecorder() {
++    finish();
++}
+diff --git a/FinalProject/src/evaluation/replay.cpp b/FinalProject/src/evaluation/replay.cpp
+index 604e9da..fdf274e 100644
+--- a/FinalProject/src/evaluation/replay.cpp
++++ b/FinalProject/src/evaluation/replay.cpp
+@@ -14,11 +14,17 @@
+ 
+ using namespace std;
+ using namespace cv;
++using namespace std::chrono;
++using namespace std::filesystem;
++using namespace std::this_thread;
+ 
+ int runReplay(AppConfig config) {
+     string directory = config.recordingDir;
+     FileStorage meta(directory + "/session.yml", FileStorage::READ);
+-    if (!meta.isOpened()) {cerr << "Missing recording session.yml" << endl; return -1;}
++    if (!meta.isOpened()) {
++        cerr << "Missing recording session.yml" << endl;
++        return -1;
++    }
+     Mat cameraMatrix;
+     float boardWidth = 0;
+     int imageWidth = 0, imageHeight = 0;
+@@ -35,66 +41,91 @@ int runReplay(AppConfig config) {
+         return -1;
+     }
+     for (size_t i = 0; i < validated.size(); i++) {
+-        if (validated[i] != timeline[i].number) {cerr << "Frame manifest mismatch" << endl; return -1;}
++        if (validated[i] != timeline[i].number) {
++            cerr << "Frame manifest mismatch" << endl;
++            return -1;
++        }
+     }
+-    if (filesystem::exists(config.experimentDir) && !filesystem::is_empty(config.experimentDir)) {
++    if (exists(config.experimentDir) && !is_empty(config.experimentDir)) {
+         cerr << "Experiment directory is not empty. Choose a new experimentDir: " << config.experimentDir << endl;
+         return -1;
+     }
+-    TargetTracker tracker = createTracker(reference, boardWidth, config.detector, config.features, config.referenceScale,
+-        config.matcher, config.flannTrees, config.flannChecks, config.roi, config.roiMargin, config.roiRecovery,
+-        config.refinePose, config.angleAsift, config.asiftAngle);
+-    if (tracker.referenceDescriptors.empty()) {cerr << "No reference features" << endl; return -1;}
+-    filesystem::create_directories(config.experimentDir);
++    AppConfig trackingConfig = config;
++    trackingConfig.boardWidth = boardWidth;
++    TargetTracker tracker = createTracker(reference, trackingConfig);
++    if (tracker.referenceDescriptors.empty()) {
++        cerr << "No reference features" << endl;
++        return -1;
++    }
++    create_directories(config.experimentDir);
+     if (!writeSession(config.experimentDir + "/session.yml", config, cameraMatrix, boardWidth, reference.size(), Size(imageWidth, imageHeight))) {
+         cerr << "Could not write experiment session.yml" << endl;
+         return -1;
+     }
+ 
+     ReplayFrameReader reader(directory, timeline);
+-    if (!reader.prime()) {cerr << "Could not prefetch replay frames" << endl; return -1;}
+-    SessionRecorder unusedRecorder(config.experimentDir); //Replay never starts a new recording.
+-    AppConfig workerConfig = config;
+-    workerConfig.logCsv = 0; //Results go into experimentDir, not tracking_metrics.csv.
++    if (!reader.prime()) {
++        cerr << "Could not prefetch replay frames" << endl;
++        return -1;
++    }
+     auto start = Clock::now();
+-    PerformanceLog unusedLog(workerConfig, start);
+-    TrackingWorker worker(tracker, cameraMatrix, workerConfig, unusedRecorder, unusedLog);
++    TrackingWorker worker(tracker, cameraMatrix, config);
+     string frameFile = config.experimentDir + "/replay_frames.csv";
+     ofstream output(frameFile + ".tmp");
+-    if (!output) {cerr << "Cannot create replay_frames.csv" << endl; return -1;}
++    if (!output) {
++        cerr << "Cannot create replay_frames.csv" << endl;
++        return -1;
++    }
+     output << setprecision(10);
+     output << "frame,capture_ms,pose_source_frame,pose_found,pose_age_ms,rvec_x,rvec_y,rvec_z,tvec_x,tvec_y,tvec_z,replay_ms,schedule_lateness_ms\n";
+     double firstMs = timeline.front().captureMs;
+     int presented = 0, displayedPoses = 0;
+-    ReplayFrame frame;
+-    while (reader.next(frame)) {
++    while (true) {
++        ReplayFrame frame = reader.next();
++        if (frame.number < 0) {
++            break;
++        }
++        // Reproduce the original interval between captured frames.
+         double scheduledMs = frame.captureMs - firstMs;
+-        auto deadline = start + chrono::duration_cast<Clock::duration>(chrono::duration<double, milli>(scheduledMs));
+-        this_thread::sleep_until(deadline);
++        auto deadline = start + duration_cast<Clock::duration>(duration<double, milli>(scheduledMs));
++        sleep_until(deadline);
+         auto available = Clock::now();
+-        double latenessMs = chrono::duration<double, milli>(available - deadline).count();
+-        if (frame.number % config.trackCycle < config.trackFrames) worker.submit(frame.image, frame.number, available);
++        double latenessMs = duration<double, milli>(available - deadline).count();
++        if (frame.number % config.trackCycle < config.trackFrames) {
++            worker.submit(frame.image, frame.number, available);
++        }
+         TrackingUpdate newest = worker.latest();
+         auto presentation = Clock::now();
+-        double ageMs = newest.sample.frameNumber < 0 ? -1 : chrono::duration<double, milli>(presentation - newest.sample.frameTime).count();
++        double ageMs = newest.sample.frameNumber < 0 ? -1 : duration<double, milli>(presentation - newest.sample.frameTime).count();
+         bool poseShown = newest.sample.frameNumber >= 0 && newest.sample.result.found &&
+             (!config.maxPoseAge || ageMs <= config.maxPoseAge);
+         output << frame.number << ',' << frame.captureMs << ',' << newest.sample.frameNumber << ',' << poseShown << ',' << ageMs;
+         if (poseShown) {
+-            for (int i = 0; i < 3; i++) output << ',' << newest.sample.result.rvec.at<double>(i);
+-            for (int i = 0; i < 3; i++) output << ',' << newest.sample.result.tvec.at<double>(i);
++            for (int i = 0; i < 3; i++) {
++                output << ',' << newest.sample.result.rvec.at<double>(i);
++            }
++            for (int i = 0; i < 3; i++) {
++                output << ',' << newest.sample.result.tvec.at<double>(i);
++            }
+             displayedPoses++;
+-        } else output << ",,,,,,";
+-        output << ',' << chrono::duration<double, milli>(presentation - start).count() << ',' << latenessMs << '\n';
++        } else {
++            output << ",,,,,,";
++        }
++        output << ',' << duration<double, milli>(presentation - start).count() << ',' << latenessMs << '\n';
+         presented++;
+     }
+     worker.finish();
+     vector<TrackingSample> results = worker.completedResults();
+     output.close();
++    if (presented != (int)timeline.size()) {
++        cerr << "Replay ended before all frames were read" << endl;
++        return -1;
++    }
+     if (!output || !saveReplayTracking(config.experimentDir + "/replay_tracking.csv", results, start)) {
+-        cerr << "Could not write replay results" << endl; return -1;
++        cerr << "Could not write replay results" << endl;
++        return -1;
+     }
+-    filesystem::rename(frameFile + ".tmp", frameFile);
++    rename(frameFile + ".tmp", frameFile);
+     cout << "Timestamp-paced replay: " << presented << " presented frames, " << results.size()
+          << " tracking attempts, " << displayedPoses << " frames with a displayed pose.\n"
+          << "Saved " << config.experimentDir << "/replay_tracking.csv and replay_frames.csv" << endl;
+diff --git a/FinalProject/src/evaluation/replay_frames.cpp b/FinalProject/src/evaluation/replay_frames.cpp
+index 2a52a92..720c32b 100644
+--- a/FinalProject/src/evaluation/replay_frames.cpp
++++ b/FinalProject/src/evaluation/replay_frames.cpp
+@@ -12,10 +12,14 @@ using namespace cv;
+ vector<ReplayFrame> loadReplayTimeline(string directory) {
+     ifstream input(directory + "/frames.csv");
+     string line;
+-    if (!getline(input, line) || line.find("frame,capture_ms,") != 0) return {};
++    if (!getline(input, line) || line.find("frame,capture_ms,") != 0) {
++        return {};
++    }
+     vector<ReplayFrame> timeline;
+     while (getline(input, line)) {
+-        if (line.empty()) continue;
++        if (line.empty()) {
++            continue;
++        }
+         try {
+             stringstream fields(line);
+             string number, time;
+@@ -24,16 +28,23 @@ vector<ReplayFrame> loadReplayTimeline(string directory) {
+             ReplayFrame entry;
+             entry.number = stoi(number);
+             entry.captureMs = stod(time);
+-            if (!timeline.empty() && (entry.number <= timeline.back().number || entry.captureMs < timeline.back().captureMs)) return {};
++            if (!timeline.empty() && (entry.number <= timeline.back().number || entry.captureMs < timeline.back().captureMs)) {
++                return {};
++            }
+             timeline.push_back(entry);
+-        } catch (const exception&) {return {};}
++        } catch (const exception&) {
++            return {};
++        }
+     }
+     return timeline;
+ }
+ 
+ ReplayFrameReader::ReplayFrameReader(string directory, vector<ReplayFrame> timeline)
+-    : directory(directory), timeline(std::move(timeline)) {
+-    thread = std::thread([this] {load();});
++    : directory(directory), timeline(move(timeline)) {
++    // Read the next images before they are needed during replay.
++    readerThread = thread([this] {
++        load();
++    });
+ }
+ 
+ void ReplayFrameReader::load() {
+@@ -41,19 +52,24 @@ void ReplayFrameReader::load() {
+         {
+             unique_lock<mutex> lock(guard);
+             ready.wait(lock, [this] {return stopped || buffer.size() < capacity;});
+-            if (stopped) break;
++            if (stopped) {
++                break;
++            }
+         }
+         ostringstream filename;
+         filename << directory << "/frames/" << setw(6) << setfill('0') << entry.number << ".png";
+-        try {entry.image = imread(filename.str(), IMREAD_COLOR);}
+-        catch (const cv::Exception&) {entry.image = Mat();}
++        try {
++            entry.image = imread(filename.str(), IMREAD_COLOR);
++        } catch (const Exception&) {
++            entry.image = Mat();
++        }
+         {
+             lock_guard<mutex> lock(guard);
+             if (entry.image.empty()) {
+                 error = "Cannot decode " + filename.str();
+                 break;
+             }
+-            buffer.push_back(std::move(entry));
++            buffer.push_back(move(entry));
+         }
+         ready.notify_all();
+     }
+@@ -67,20 +83,27 @@ void ReplayFrameReader::load() {
+ bool ReplayFrameReader::prime() {
+     unique_lock<mutex> lock(guard);
+     ready.wait(lock, [this] {return done || buffer.size() >= capacity;});
+-    if (!error.empty()) cerr << error << endl;
++    if (!error.empty()) {
++        cerr << error << endl;
++    }
+     return error.empty() && !buffer.empty();
+ }
+ 
+-bool ReplayFrameReader::next(ReplayFrame& frame) {
++ReplayFrame ReplayFrameReader::next() {
+     unique_lock<mutex> lock(guard);
+     ready.wait(lock, [this] {return done || !buffer.empty();});
+-    if (!error.empty()) {cerr << error << endl; return false;}
+-    if (buffer.empty()) return false;
+-    frame = std::move(buffer.front());
++    if (!error.empty()) {
++        cerr << error << endl;
++        return {};
++    }
++    if (buffer.empty()) {
++        return {};
++    }
++    ReplayFrame frame = move(buffer.front());
+     buffer.pop_front();
+     lock.unlock();
+     ready.notify_all();
+-    return true;
++    return frame;
+ }
+ 
+ ReplayFrameReader::~ReplayFrameReader() {
+@@ -89,5 +112,7 @@ ReplayFrameReader::~ReplayFrameReader() {
+         stopped = true;
+     }
+     ready.notify_all();
+-    if (thread.joinable()) thread.join();
++    if (readerThread.joinable()) {
++        readerThread.join();
++    }
+ }
+diff --git a/FinalProject/src/evaluation/replay_results.cpp b/FinalProject/src/evaluation/replay_results.cpp
+index ad7459b..60379e8 100644
+--- a/FinalProject/src/evaluation/replay_results.cpp
++++ b/FinalProject/src/evaluation/replay_results.cpp
+@@ -5,25 +5,37 @@
+ #include <iostream>
+ 
+ using namespace std;
++using namespace std::chrono;
++using namespace std::filesystem;
+ 
+ bool saveReplayTracking(string filename, vector<TrackingSample> results, Clock::time_point start) {
+     ofstream output(filename + ".tmp");
+-    if (!output) return false;
++    if (!output) {
++        return false;
++    }
+     output << setprecision(10);
+     output << "frame,found,inliers,reprojection_rmse,processing_ms,rvec_x,rvec_y,rvec_z,tvec_x,tvec_y,tvec_z,detector_used,capture_ms,completed_ms,queue_ms,features_ms,matching_ms,geometry_ms,roi_fraction,matches\n";
+     for (TrackingSample sample : results) {
+         TrackingResult r = sample.result;
+         output << sample.frameNumber << ',' << r.found << ',' << r.inliers << ',' << r.reprojectionRmse << ',' << sample.processingMs;
+         if (r.found) {
+-            for (int i = 0; i < 3; i++) output << ',' << r.rvec.at<double>(i);
+-            for (int i = 0; i < 3; i++) output << ',' << r.tvec.at<double>(i);
+-        } else output << ",,,,,,";
+-        output << ',' << r.detectorUsed << ',' << chrono::duration<double, milli>(sample.frameTime - start).count()
+-               << ',' << chrono::duration<double, milli>(sample.completedTime - start).count() << ',' << sample.queueMs
++            for (int i = 0; i < 3; i++) {
++                output << ',' << r.rvec.at<double>(i);
++            }
++            for (int i = 0; i < 3; i++) {
++                output << ',' << r.tvec.at<double>(i);
++            }
++        } else {
++            output << ",,,,,,";
++        }
++        output << ',' << r.detectorUsed << ',' << duration<double, milli>(sample.frameTime - start).count()
++               << ',' << duration<double, milli>(sample.completedTime - start).count() << ',' << sample.queueMs
+                << ',' << r.featuresMs << ',' << r.matchingMs << ',' << r.geometryMs << ',' << r.roiFraction << ',' << r.matches << '\n';
+     }
+     output.close();
+-    if (!output) return false;
+-    filesystem::rename(filename + ".tmp", filename);
++    if (!output) {
++        return false;
++    }
++    rename(filename + ".tmp", filename);
+     return true;
+ }
+diff --git a/FinalProject/src/evaluation/session.cpp b/FinalProject/src/evaluation/session.cpp
+index c91b4d2..d632bc8 100644
+--- a/FinalProject/src/evaluation/session.cpp
++++ b/FinalProject/src/evaluation/session.cpp
+@@ -10,64 +10,59 @@
+ 
+ using namespace std;
+ using namespace cv;
++using namespace std::filesystem;
+ 
+ bool writeSession(string filename, AppConfig c, Mat cameraMatrix, float boardWidth, Size referenceSize, Size frameSize) {
+     try {
+         FileStorage file(filename, FileStorage::WRITE);
+-        if (!file.isOpened()) return false;
++        if (!file.isOpened()) {
++            return false;
++        }
+         file << "camera_matrix" << cameraMatrix;
+         file << "board_width_mm" << boardWidth << "board_height_mm" << boardWidth * referenceSize.height / referenceSize.width;
+         file << "image_width" << frameSize.width << "image_height" << frameSize.height << "undistorted" << 1;
+-        file << "recording_dir" << filesystem::absolute(c.recordingDir).lexically_normal().string();
++        file << "recording_dir" << absolute(c.recordingDir).lexically_normal().string();
+         writeAppConfig(file, c);
+         file.release();
+         return true;
+     } catch (const Exception& error) {
+         cerr << "Cannot save session: " << error.what() << endl;
+         return false;
+-    } catch (const filesystem::filesystem_error& error) {
++    } catch (const filesystem_error& error) {
+         cerr << "Cannot save session: " << error.what() << endl;
+         return false;
+     }
+ }
+ 
+ vector<int> loadRecordedFrames(string folder) {
+-    if (filesystem::exists(folder + "/recording.lock")) {
++    if (exists(folder + "/recording.lock")) {
+         cerr << "Recording has not been finalized: " << folder << endl;
+         return {};
+     }
+-    if (filesystem::exists(folder + "/recording_status.yml")) {
++    if (exists(folder + "/recording_status.yml")) {
+         ifstream status(folder + "/recording_status.yml");
+         string key;
+         int value;
+-        if (status >> key >> value && key == "complete:" && value == 0)
++        if (status >> key >> value && key == "complete:" && value == 0) {
+             cerr << "Warning: recording was interrupted or dropped frames. See recording_status.yml in " << folder << endl;
++        }
+     }
+     ifstream input(folder + "/frames.csv");
+-    if (!input) {cerr << "Missing frames.csv: " << folder << endl; return {};}
++    if (!input) {
++        cerr << "Missing frames.csv: " << folder << endl;
++        return {};
++    }
+     string row;
+     getline(input, row);
+     vector<int> frames;
+-    int errors = 0;
++    // Frame numbers are saved in capture order in the recording CSV.
+     while (getline(input, row)) {
+-        if (row.empty()) continue;
+-        try {
+-            int frame = stoi(row.substr(0, row.find(',')));
+-            ostringstream name;
+-            name << folder << "/frames/" << setw(6) << setfill('0') << frame << ".png";
+-            if (!filesystem::exists(name.str()) || imread(name.str(), IMREAD_GRAYSCALE).empty()) {
+-                if (errors < 5) cerr << "Missing or corrupt image: " << name.str() << endl;
+-                errors++;
+-            } else frames.push_back(frame);
+-        } catch (const exception& error) {
+-            if (errors < 5) cerr << "Invalid frame entry: " << row << " (" << error.what() << ")" << endl;
+-            errors++;
++        if (!row.empty()) {
++            frames.push_back(stoi(row.substr(0, row.find(','))));
+         }
+     }
+-    if (errors) {
+-        cerr << "Recording has " << errors << " invalid frames. Repair it or create a new recording before evaluation." << endl;
+-        return {};
++    if (frames.empty()) {
++        cerr << "No saved frames in " << folder << endl;
+     }
+-    if (frames.empty()) cerr << "No saved frames in " << folder << endl;
+     return frames;
+ }
+diff --git a/FinalProject/src/game/game.cpp b/FinalProject/src/game/game.cpp
+index ac87dbd..e842f20 100644
+--- a/FinalProject/src/game/game.cpp
++++ b/FinalProject/src/game/game.cpp
+@@ -3,14 +3,18 @@
+ #include <algorithm>
+ #include <cmath>
+ 
+-using namespace cv;
+ using namespace std;
++using namespace cv;
+ 
+ Matx33d rotationMatrix(Mat rvec) {
+     Mat rotation;
+     Rodrigues(rvec, rotation);
+     Matx33d result;
+-    for (int row = 0; row < 3; row++) for (int col = 0; col < 3; col++) result(row, col) = rotation.at<double>(row, col);
++    for (int row = 0; row < 3; row++) {
++        for (int col = 0; col < 3; col++) {
++            result(row, col) = rotation.at<double>(row, col);
++        }
++    }
+     return result;
+ }
+ 
+@@ -23,21 +27,27 @@ GameState startGame(const MazeLevel& maze, Mat rvec) {
+ }
+ 
+ Vec2f boardAcceleration(Matx33d neutral, Mat rvec, float gravity) {
+-    Vec3d down = neutral * Vec3d(0, 0, 1); //Neutral board normal acts as the virtual vertical.
++    Vec3d down = neutral * Vec3d(0, 0, 1); // Neutral board normal acts as the virtual vertical.
+     Vec3d local = rotationMatrix(rvec).t() * down;
+     return Vec2f(local[0] * gravity, local[1] * gravity);
+ }
+ 
+ GameState updateGame(GameState game, const MazeLevel& maze, const AppConfig& config, Mat rvec, float dt, bool poseValid) {
+-    dt = std::clamp(dt, 0.0f, 0.10f);
++    dt = clamp(dt, 0.0f, 0.10f);
+     if (game.phase == RESPAWNING) {
+         game.respawnRemaining -= dt;
+-        if (game.respawnRemaining <= 0) {game.respawnRemaining = 0; game.phase = PLAYING;}
++        if (game.respawnRemaining <= 0) {
++            game.respawnRemaining = 0;
++            game.phase = PLAYING;
++        }
++        return game;
++    }
++    if (game.phase != PLAYING || !poseValid) {
+         return game;
+     }
+-    if (game.phase != PLAYING || !poseValid) return game;
+ 
+     Vec2f acceleration = boardAcceleration(game.neutralRotation, rvec, config.ballGravity);
++    // Use fixed physics steps so the game is independent of the rendering speed.
+     float step = 1.0f / config.physicsHz;
+     game.accumulatedTime = min(game.accumulatedTime + dt, 0.10f);
+     while (game.accumulatedTime >= step) {
+@@ -61,9 +71,17 @@ GameState updateGame(GameState game, const MazeLevel& maze, const AppConfig& con
+ }
+ 
+ string gameTitle(GameState game, bool poseValid) {
+-    if (!poseValid) return "AR Labyrinth | Tracking lost - game paused";
+-    if (game.phase == READY) return "AR Labyrinth | SPACE to start | R to record";
+-    if (game.phase == PLAYING) return "AR Labyrinth | Tilt the board | BACKSPACE to reset";
+-    if (game.phase == WON) return "AR Labyrinth | You won! SPACE to play again";
++    if (!poseValid) {
++        return "AR Labyrinth | Tracking lost - game paused";
++    }
++    if (game.phase == READY) {
++        return "AR Labyrinth | SPACE to start | R to record";
++    }
++    if (game.phase == PLAYING) {
++        return "AR Labyrinth | Tilt the board | BACKSPACE to reset";
++    }
++    if (game.phase == WON) {
++        return "AR Labyrinth | You won! SPACE to play again";
++    }
+     return "AR Labyrinth | Respawn in " + to_string((int)ceil(game.respawnRemaining)) + "...";
+ }
+diff --git a/FinalProject/src/game/level.cpp b/FinalProject/src/game/level.cpp
+index 9880b24..f928d43 100644
+--- a/FinalProject/src/game/level.cpp
++++ b/FinalProject/src/game/level.cpp
+@@ -1,7 +1,6 @@
+ #include "game/level.hpp"
+ #include <algorithm>
+ #include <fstream>
+-#include <iostream>
+ 
+ using namespace std;
+ using namespace cv;
+@@ -9,15 +8,21 @@ using namespace cv;
+ MazeLevel loadMaze(string path, float boardWidth, float boardHeight) {
+     MazeLevel maze;
+     ifstream file(path);
+-    if (!file) {cerr << "Cannot open maze: " << path << endl; return maze;}
+ 
+     string type;
+     while (file >> type) {
+-        if (type[0] == '#') {string ignored; getline(file, ignored); continue;}
+-        if (type == "size") file >> maze.width >> maze.height;
+-        else if (type == "start") file >> maze.start.x >> maze.start.y;
+-        else if (type == "goal") file >> maze.goal.x >> maze.goal.y >> maze.goalRadius;
+-        else if (type == "wall") {
++        if (type[0] == '#') {
++            string ignored;
++            getline(file, ignored);
++            continue;
++        }
++        if (type == "size") {
++            file >> maze.width >> maze.height;
++        } else if (type == "start") {
++            file >> maze.start.x >> maze.start.y;
++        } else if (type == "goal") {
++            file >> maze.goal.x >> maze.goal.y >> maze.goalRadius;
++        } else if (type == "wall") {
+             Wall wall;
+             file >> wall.rect.x >> wall.rect.y >> wall.rect.width >> wall.rect.height;
+             maze.walls.push_back(wall);
+@@ -29,21 +34,30 @@ MazeLevel loadMaze(string path, float boardWidth, float boardHeight) {
+             Point2f point;
+             file >> point.x >> point.y;
+             maze.path.push_back(point);
+-        } else {cerr << "Unknown maze entry: " << type << endl; return {};}
+-        if (!file) {cerr << "Invalid maze file: " << path << endl; return {};}
++        }
+     }
+-    if (maze.width <= 0 || maze.height <= 0 || maze.walls.empty()) return {};
+ 
+-    //Preserve the level's aspect ratio when mapped onto the physical target.
++    if (maze.width <= 0 || maze.height <= 0) {
++        return {};
++    }
++
++    // Preserve the level's aspect ratio when mapped onto the physical target.
+     float scale = min(boardWidth / maze.width, boardHeight / maze.height);
+     float dx = (boardWidth - maze.width * scale) * 0.5f;
+     float dy = (boardHeight - maze.height * scale) * 0.5f;
+     maze.start = {dx + maze.start.x * scale, dy + maze.start.y * scale};
+     maze.goal = {dx + maze.goal.x * scale, dy + maze.goal.y * scale};
+     maze.goalRadius *= scale;
+-    for (Wall& wall : maze.walls) wall.rect = Rect2f(dx + wall.rect.x * scale, dy + wall.rect.y * scale, wall.rect.width * scale, wall.rect.height * scale);
+-    for (Hole& hole : maze.holes) {hole.center = {dx + hole.center.x * scale, dy + hole.center.y * scale}; hole.radius *= scale;}
+-    for (Point2f& point : maze.path) point = {dx + point.x * scale, dy + point.y * scale};
++    for (Wall& wall : maze.walls) {
++        wall.rect = Rect2f(dx + wall.rect.x * scale, dy + wall.rect.y * scale, wall.rect.width * scale, wall.rect.height * scale);
++    }
++    for (Hole& hole : maze.holes) {
++        hole.center = {dx + hole.center.x * scale, dy + hole.center.y * scale};
++        hole.radius *= scale;
++    }
++    for (Point2f& point : maze.path) {
++        point = {dx + point.x * scale, dy + point.y * scale};
++    }
+     maze.width = boardWidth;
+     maze.height = boardHeight;
+     return maze;
+diff --git a/FinalProject/src/game/physics.cpp b/FinalProject/src/game/physics.cpp
+index 4a64566..6f053cf 100644
+--- a/FinalProject/src/game/physics.cpp
++++ b/FinalProject/src/game/physics.cpp
+@@ -6,44 +6,64 @@ using namespace std;
+ using namespace cv;
+ 
+ Ball resolveWall(Ball ball, Rect2f wall, float radius, float restitution) {
+-    float closestX = std::clamp(ball.position.x, wall.x, wall.x + wall.width);
+-    float closestY = std::clamp(ball.position.y, wall.y, wall.y + wall.height);
++    float closestX = clamp(ball.position.x, wall.x, wall.x + wall.width);
++    float closestY = clamp(ball.position.y, wall.y, wall.y + wall.height);
+     Vec2f difference(ball.position.x - closestX, ball.position.y - closestY);
+     float distance = sqrt(difference.dot(difference));
+-    if (distance >= radius) return ball;
++    if (distance >= radius) {
++        return ball;
++    }
+ 
+     Vec2f normal;
+     float penetration = radius - distance;
+-    if (distance > 0.00001f) normal = difference / distance;
+-    else {
+-        //When the ball's center is inside a wall, push it toward the nearest side.
++    if (distance > 0.00001f) {
++        normal = difference / distance;
++    } else {
++        // When the ball's center is inside a wall, push it toward the nearest side.
+         float left = ball.position.x - wall.x, right = wall.x + wall.width - ball.position.x;
+         float top = ball.position.y - wall.y, bottom = wall.y + wall.height - ball.position.y;
+         float nearest = min({left, right, top, bottom});
+-        normal = nearest == left ? Vec2f(-1, 0) : nearest == right ? Vec2f(1, 0) : nearest == top ? Vec2f(0, -1) : Vec2f(0, 1);
++        if (nearest == left) {
++            normal = Vec2f(-1, 0);
++        } else if (nearest == right) {
++            normal = Vec2f(1, 0);
++        } else if (nearest == top) {
++            normal = Vec2f(0, -1);
++        } else {
++            normal = Vec2f(0, 1);
++        }
+         penetration = radius + nearest;
+     }
+     ball.position += Point2f(normal[0] * penetration, normal[1] * penetration);
+     float inwardSpeed = ball.velocity.dot(normal);
+-    if (inwardSpeed < 0) ball.velocity -= (1 + restitution) * inwardSpeed * normal;
++    if (inwardSpeed < 0) {
++        ball.velocity -= (1 + restitution) * inwardSpeed * normal;
++    }
+     return ball;
+ }
+ 
+ Ball advanceBall(Ball ball, Vec2f acceleration, const MazeLevel& maze, float radius, float damping, float restitution, float maxSpeed, float dt) {
++    // Integrate the acceleration and apply friction before moving the ball.
+     ball.velocity = (ball.velocity + acceleration * dt) * exp(-damping * dt);
+     float speed = sqrt(ball.velocity.dot(ball.velocity));
+-    if (speed > maxSpeed) ball.velocity *= maxSpeed / speed;
++    if (speed > maxSpeed) {
++        ball.velocity *= maxSpeed / speed;
++    }
+     ball.position += Point2f(ball.velocity[0] * dt, ball.velocity[1] * dt);
+-    for (Wall wall : maze.walls) ball = resolveWall(ball, wall.rect, radius, restitution);
+-    ball.position.x = std::clamp(ball.position.x, radius, maze.width - radius);
+-    ball.position.y = std::clamp(ball.position.y, radius, maze.height - radius);
++    for (Wall wall : maze.walls) {
++        ball = resolveWall(ball, wall.rect, radius, restitution);
++    }
++    ball.position.x = clamp(ball.position.x, radius, maze.width - radius);
++    ball.position.y = clamp(ball.position.y, radius, maze.height - radius);
+     return ball;
+ }
+ 
+ bool ballInHole(Ball ball, const MazeLevel& maze, float radius) {
+     for (Hole hole : maze.holes) {
+         float distance = norm(ball.position - hole.center);
+-        if (distance < hole.radius - radius * 0.35f) return true;
++        if (distance < hole.radius - radius * 0.35f) {
++            return true;
++        }
+     }
+     return false;
+ }
+diff --git a/FinalProject/src/main.cpp b/FinalProject/src/main.cpp
+index 8dfdd80..996dca8 100644
+--- a/FinalProject/src/main.cpp
++++ b/FinalProject/src/main.cpp
+@@ -1,7 +1,5 @@
+ #include "app/config.hpp"
+ #include "app/config_file.hpp"
+-#include <iostream>
+-#include <exception>
+ #include "app/run.hpp"
+ 
+ using namespace std;
+@@ -9,80 +7,76 @@ using namespace std;
+ AppConfig getConfig() {
+     AppConfig c;
+ 
+-    //paths
++    // paths
+     c.referenceImage = "../data/imgs/cookbook3.jpg";
+     c.calibrationFile = "../data/calibrations/calibration_i_720p.yml";
+     c.recordingDir = "../recordings/moving_02";
+-    c.experimentDir = "../recordings/moving_02/experiments/baseline";//Mode 2 output folder
+-    c.boardWidth = 190.0f;
++    c.experimentDir = "../recordings/moving_02/experiments/baseline"; // Mode 2 output folder
++    c.boardWidth = 190.0f; // Physical width of the reference image in mm; height follows its aspect ratio.
+ 
+-    //camera
+-    c.cameraIndex = 0; //0 = integrated, 4 = pixel phone
++    // camera
++    c.cameraIndex = 0; // 0 = integrated, 4 = pixel phone
+     c.cameraWidth = 1280;
+     c.cameraHeight = 720;
+     c.cameraFps = 30;
+ 
+-    //Feature detection
+-    c.detector = 2; //0 = SIFT, 1 = ASIFT both images, 2 = ASIFT reference only
+-    c.features = 200; //Maximum SIFT features per affine view (0 = unlimited)
+-    c.referenceScale = 0.6f; //resolution scale for reference detection
+-    c.frameScale = 0.5f; //resolution scale for frame feature detection 
++    // Feature detection
++    c.detector = 2; // 0 = SIFT, 1 = ASIFT both images, 2 = ASIFT reference only
++    c.features = 200; // Maximum SIFT features per affine view (0 = unlimited)
++    c.referenceScale = 0.6f; // resolution scale for reference detection
++    c.frameScale = 0.5f; // resolution scale for frame feature detection
+ 
+-    //Matching
+-    c.matcher = 3; //0 = original BF, 1 = reverse BF, 2 = FLANN KD-tree, 3 = FLANN k-means
++    // Matching
++    c.matcher = 3; // 0 = original BF, 1 = reverse BF, 2 = FLANN KD-tree, 3 = FLANN k-means
+     c.flannTrees = 2;
+     c.flannChecks = 8;
+-    c.trackFrames = 1; //3/4, 2/3, 1/2, etc.
+-    c.trackCycle = 1;
+-    //roi
++    c.trackFrames = 1; // Number of frames to track in each cycle.
++    c.trackCycle = 1; // Total frames in a cycle (1/1 tracks every frame).
++
++    // Region of interest
+     c.roi = 1;
+     c.roiMargin = 0.0f;
+     c.roiRecovery = 2;
+ 
+     c.threaded = 1;
+     c.maxPoseAge = 300;
+-    c.printStats = 0;
+-    c.logCsv = 0;
+-
+-    //Pose quality
+-    c.poseSmoothing = 1; //0 = off, 1 = exponential rotation/translation smoothing
+-    c.poseAlpha = 0.4f; //1 = raw pose, smaller = more stable but more delay
+-    c.refinePose = 1; //0 = ordinary solvePnP, 1 = Levenberg-Marquardt refinement
+-    c.angleAsift = 1; //Only for detector=2: use full ASIFT on steep camera views
+-    c.asiftAngle = 89.0f; //0 = frontal, 90 = edge-on; return to SIFT 5 degrees lower
+ 
++    // Pose quality
++    c.poseSmoothing = 1; // 0 = off, 1 = exponential rotation/translation smoothing
++    c.poseAlpha = 0.4f; // 1 = raw pose, smaller = more stable but more delay
++    c.refinePose = 1; // 0 = ordinary solvePnP, 1 = Levenberg-Marquardt refinement
++    c.angleAsift = 1; // Only for detector=2: use full ASIFT on steep camera views
++    c.asiftAngle = 89.0f; // 0 = frontal, 90 = edge-on; return to SIFT 5 degrees lower
+ 
+-    //Evaluation. MODE=0 live recording, 1 full-ASIFT offline reference, 2 replay real-time settings offline.
++    // Evaluation. MODE=0 live recording, 1 full-ASIFT offline reference, 2 replay real-time settings offline.
+     c.mode = 0;
+-    c.recordSeconds = 30; //Longer experiments are supported
+-    c.recordGrayscale = 1; //Lossless grayscale PNGs (smaller/faster than color)
+-    c.recordPngCompression = 0; //Fastest lossless PNG: larger files but avoids writer backlog
+-    c.recordQueueSize = 90; //Max queued frames before dropping with a warning
+-    c.offlineDetector = 1; //Full ASIFT on both images, every saved frame
+-    c.offlineFeatures = 1000; //0 = unlimited; very expensive with full ASIFT
+-    c.offlineReferenceScale = 1.0f; //May exceed 1 for upscaling; cannot recover lost detail
++    c.recordSeconds = 30; // Longer experiments are supported
++    c.recordGrayscale = 1; // Lossless grayscale PNGs (smaller/faster than color)
++    c.recordPngCompression = 0; // Fastest lossless PNG: larger files but avoids writer backlog
++    c.recordQueueSize = 90; // Max queued frames before dropping with a warning
++    c.offlineDetector = 1; // Full ASIFT on both images, every saved frame
++    c.offlineFeatures = 1000; // 0 = unlimited; very expensive with full ASIFT
++    c.offlineReferenceScale = 1.0f; // May exceed 1 for upscaling; cannot recover lost detail
+     c.offlineFrameScale = 1.0f;
+-    c.offlineMatcher = 2; //Cached FLANN KD-tree; 0 = exact BF (possibly extremely slow)
++    c.offlineMatcher = 2; // Cached FLANN KD-tree; 0 = exact BF (possibly extremely slow)
+     c.offlineFlannTrees = 8;
+     c.offlineFlannChecks = 256;
+ 
+-    //Game. SPACE starts/restarts, BACKSPACE resets; R still records, ESC exits.
+-    c.gameEnabled = 1; //0 = tracking axes only, 1 = marble labyrinth
+-    c.mirrorView = 1; //0 = normal camera view, 1 = mirror both camera image and AR horizontally
+-    c.showAxes = 0; //Show tracking axes and board outline as well
+-    c.showPath = 1; //0 = hidden, 1 = draw pink route from map.xml
+-    c.pathWidth = 1.5f; //Route ribbon width in millimetres
++    // Game. SPACE starts/restarts, BACKSPACE resets; R still records, ESC exits.
++    c.mirrorView = 1; // 0 = normal camera view, 1 = mirror both camera image and AR horizontally
++    c.showPath = 1; // 0 = hidden, 1 = draw the pink route
++    c.pathWidth = 1.5f; // Route ribbon width in millimetres
+     c.mazeFile = "../data/maps/map.level";
+-    c.ballRadius = 4.4f; //Millimetres, with BOARD_WIDTH=200 mm
++    c.ballRadius = 4.4f; // Millimetres
+     c.wallHeight = 3.0f;
+-    c.ballGravity = 1000.0f; //Higher acceleration for quicker response to tilt
+-    c.ballDamping = 4.0f; //Stronger velocity damping for quicker stopping
+-    c.wallBounce = 0.20f; //0 = no bounce, 1 = elastic
+-    c.maxBallSpeed = 160.0f; //mm/s
+-    c.physicsHz = 120.0f; //Fixed physics updates per second
++    c.ballGravity = 1000.0f; // Higher acceleration for quicker response to tilt
++    c.ballDamping = 4.0f; // Stronger velocity damping for quicker stopping
++    c.wallBounce = 0.20f; // 0 = no bounce, 1 = elastic
++    c.maxBallSpeed = 160.0f; // mm/s
++    c.physicsHz = 120.0f; // Fixed physics updates per second
+     c.respawnSeconds = 3.0f;
+ 
+-    //Point light in OpenGL camera coordinates (millimetres).
++    // Point light in OpenGL camera coordinates (millimetres).
+     c.lightX = 120.0f;
+     c.lightY = 140.0f;
+     c.lightZ = -200.0f;
+@@ -95,16 +89,16 @@ AppConfig getConfig() {
+ int main(int argc, char* argv[]) {
+     AppConfig config = getConfig();
+ 
+-    if (argc > 2) {
+-        return -1;
+-    }
+-
+-    if (argc == 2) {
++    // A YAML file can override the settings above for experiments.
++    if (argc > 1) {
+         config = loadConfigFile(argv[1], config);
+-    } 
++    }
+ 
+-    if (!validateConfig(config)) return -1;
+-    if (config.mode == 0) return runLive(config);
+-    if (config.mode == 1) return runOffline(config);
++    if (config.mode == 0) {
++        return runLive(config);
++    }
++    if (config.mode == 1) {
++        return runOffline(config);
++    }
+     return runReplay(config);
+ }
+diff --git a/FinalProject/src/opengl_boilerplate.cpp b/FinalProject/src/opengl_boilerplate.cpp
+index ac6ad82..f75a7c3 100644
+--- a/FinalProject/src/opengl_boilerplate.cpp
++++ b/FinalProject/src/opengl_boilerplate.cpp
+@@ -1,13 +1,18 @@
+ #include "opengl_boilerplate.hpp"
+ 
+ GLFWwindow* setupGL(int width, int height) {
+-    if (!glfwInit()) return nullptr;
++    if (!glfwInit()) {
++        return nullptr;
++    }
+ 
+     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
+     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
+     GLFWwindow* window = glfwCreateWindow(width * 2, height * 2, "AR Labyrinth - Target Tracking", nullptr, nullptr);
+-    if (!window) {glfwTerminate(); return nullptr;}
++    if (!window) {
++        glfwTerminate();
++        return nullptr;
++    }
+ 
+     glfwMakeContextCurrent(window);
+     if (!gladLoadGL(glfwGetProcAddress)) {
+@@ -16,7 +21,7 @@ GLFWwindow* setupGL(int width, int height) {
+         return nullptr;
+     }
+ 
+-    //Maintain the camera's aspect ratio if the user resizes the window.
++    // Maintain the camera's aspect ratio if the user resizes the window.
+     glfwSetWindowAspectRatio(window, width, height);
+     glfwSwapInterval(1);
+     glClearColor(0, 0, 0, 1);
+diff --git a/FinalProject/src/rendering/geometry.cpp b/FinalProject/src/rendering/geometry.cpp
+index ceb1bc6..3832d2d 100644
+--- a/FinalProject/src/rendering/geometry.cpp
++++ b/FinalProject/src/rendering/geometry.cpp
+@@ -4,7 +4,7 @@
+ using namespace std;
+ using namespace cv;
+ 
+-//Each vertex contains position, normal, color (3 floats each).
++// Each vertex contains position, normal, color (3 floats each).
+ struct MeshBuilder {
+     vector<float> vertices;
+ 
+@@ -13,15 +13,19 @@ struct MeshBuilder {
+     }
+ 
+     void quad(Vec3f a, Vec3f b, Vec3f c, Vec3f d, Vec3f normal, Vec3f color) {
+-        vertex(a, normal, color); vertex(b, normal, color); vertex(c, normal, color);
+-        vertex(a, normal, color); vertex(c, normal, color); vertex(d, normal, color);
++        vertex(a, normal, color);
++        vertex(b, normal, color);
++        vertex(c, normal, color);
++        vertex(a, normal, color);
++        vertex(c, normal, color);
++        vertex(d, normal, color);
+     }
+ 
+     void box(Rect2f rect, float height, Vec3f color) {
+         float x = rect.x, y = rect.y, X = rect.x + rect.width, Y = rect.y + rect.height;
+         float z = -height;
+-        quad({x,y,z}, {X,y,z}, {X,Y,z}, {x,Y,z}, {0,0,-1}, color); //Top
+-        quad({x,y,0}, {x,Y,0}, {X,Y,0}, {X,y,0}, {0,0,1}, color); //Bottom
++        quad({x,y,z}, {X,y,z}, {X,Y,z}, {x,Y,z}, {0,0,-1}, color); // Top
++        quad({x,y,0}, {x,Y,0}, {X,Y,0}, {X,y,0}, {0,0,1}, color); // Bottom
+         quad({x,y,0}, {x,y,z}, {x,Y,z}, {x,Y,0}, {-1,0,0}, color);
+         quad({X,y,z}, {X,y,0}, {X,Y,0}, {X,Y,z}, {1,0,0}, color);
+         quad({x,y,0}, {X,y,0}, {X,y,z}, {x,y,z}, {0,-1,0}, color);
+@@ -43,10 +47,12 @@ vector<float> createMazeVertices(const MazeLevel& maze, float wallHeight) {
+     MeshBuilder mesh;
+     Vec3f floorColor(0.67f, 0.50f, 0.32f), wallColor(0.38f, 0.24f, 0.13f);
+     mesh.quad({0,0,0}, {maze.width,0,0}, {maze.width,maze.height,0}, {0,maze.height,0}, {0,0,-1}, floorColor);
+-    for (Wall wall : maze.walls) mesh.box(wall.rect, wallHeight, wallColor);
++    for (Wall wall : maze.walls) {
++        mesh.box(wall.rect, wallHeight, wallColor);
++    }
+     for (Hole hole : maze.holes) {
+-        mesh.disk(hole.center, hole.radius + 0.35f, -0.30f, {0.21f, 0.14f, 0.09f}); //Rim
+-        mesh.disk(hole.center, hole.radius, -0.40f, {0.015f, 0.018f, 0.023f}); //Dark opening
++        mesh.disk(hole.center, hole.radius + 0.35f, -0.30f, {0.21f, 0.14f, 0.09f}); // Rim
++        mesh.disk(hole.center, hole.radius, -0.40f, {0.015f, 0.018f, 0.023f}); // Dark opening
+     }
+     mesh.disk(maze.goal, maze.goalRadius + 0.8f, -0.48f, {0.03f, 0.20f, 0.09f});
+     mesh.disk(maze.goal, maze.goalRadius, -0.55f, {0.08f, 0.78f, 0.24f});
+diff --git a/FinalProject/src/rendering/labyrinth.cpp b/FinalProject/src/rendering/labyrinth.cpp
+index 679616a..ea280b7 100644
+--- a/FinalProject/src/rendering/labyrinth.cpp
++++ b/FinalProject/src/rendering/labyrinth.cpp
+@@ -14,6 +14,7 @@ MeshBuffer uploadMesh(vector<float> vertices) {
+     glBindVertexArray(mesh.vao);
+     glBindBuffer(GL_ARRAY_BUFFER, mesh.vbo);
+     glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(float), vertices.data(), GL_STATIC_DRAW);
++    // Each vertex has three values for position, normal and colour.
+     for (int i = 0; i < 3; i++) {
+         glVertexAttribPointer(i, 3, GL_FLOAT, GL_FALSE, 9 * sizeof(float), (void*)(size_t)(3 * i * sizeof(float)));
+         glEnableVertexAttribArray(i);
+@@ -24,7 +25,9 @@ MeshBuffer uploadMesh(vector<float> vertices) {
+ LabyrinthRenderer createLabyrinthRenderer(const MazeLevel& maze, const AppConfig& config) {
+     LabyrinthRenderer renderer;
+     renderer.shader = loadShaderProgram("../shaders/maze.vert", "../shaders/maze.frag");
+-    if (!renderer.shader) return renderer;
++    if (!renderer.shader) {
++        return renderer;
++    }
+     renderer.modelLocation = glGetUniformLocation(renderer.shader, "model");
+     renderer.poseLocation = glGetUniformLocation(renderer.shader, "pose");
+     renderer.projectionLocation = glGetUniformLocation(renderer.shader, "projection");
+@@ -54,7 +57,9 @@ void drawLabyrinth(const LabyrinthRenderer& renderer, const GameState& game, con
+     glBindVertexArray(renderer.board.vao);
+     glDrawArrays(GL_TRIANGLES, 0, renderer.board.count);
+ 
+-    if (game.phase == READY) return;
++    if (game.phase == READY) {
++        return;
++    }
+     model(0,3) = game.ball.position.x;
+     model(1,3) = game.ball.position.y;
+     model(2,3) = -config.ballRadius - 0.6f;
+@@ -63,7 +68,7 @@ void drawLabyrinth(const LabyrinthRenderer& renderer, const GameState& game, con
+     glDrawArrays(GL_TRIANGLES, 0, renderer.marble.count);
+ }
+ 
+-void cleanupLabyrinth(LabyrinthRenderer& renderer) {
++void cleanupLabyrinth(const LabyrinthRenderer& renderer) {
+     glDeleteBuffers(1, &renderer.board.vbo);
+     glDeleteVertexArrays(1, &renderer.board.vao);
+     glDeleteBuffers(1, &renderer.marble.vbo);
+diff --git a/FinalProject/src/rendering/marble.cpp b/FinalProject/src/rendering/marble.cpp
+index f4cd746..d0152c7 100644
+--- a/FinalProject/src/rendering/marble.cpp
++++ b/FinalProject/src/rendering/marble.cpp
+@@ -7,6 +7,7 @@ using namespace cv;
+ 
+ vector<float> createMarbleVertices(float radius) {
+     vector<float> mesh;
++    // Split the sphere into latitude and longitude strips.
+     const int slices = 20, stacks = 12;
+     Vec3f color(0.74f, 0.81f, 0.91f);
+     auto point = [](float longitude, float latitude) {
+@@ -22,8 +23,12 @@ vector<float> createMarbleVertices(float radius) {
+         for (int i = 0; i < slices; i++) {
+             float left = 2 * CV_PI * i / slices, right = 2 * CV_PI * (i + 1) / slices;
+             Vec3f p0 = point(left, a), p1 = point(right, a), p2 = point(right, b), p3 = point(left, b);
+-            append(p0); append(p1); append(p2);
+-            append(p0); append(p2); append(p3);
++            append(p0);
++            append(p1);
++            append(p2);
++            append(p0);
++            append(p2);
++            append(p3);
+         }
+     }
+     return mesh;
+diff --git a/FinalProject/src/rendering/path.cpp b/FinalProject/src/rendering/path.cpp
+index de77000..972f850 100644
+--- a/FinalProject/src/rendering/path.cpp
++++ b/FinalProject/src/rendering/path.cpp
+@@ -5,7 +5,7 @@
+ using namespace std;
+ using namespace cv;
+ 
+-//Centripetal Catmull-Rom keeps the path smooth without large overshoots at unevenly spaced points.
++// Centripetal Catmull-Rom keeps the path smooth without large overshoots at unevenly spaced points.
+ Point2f pathCurve(Point2f p0, Point2f p1, Point2f p2, Point2f p3, float t) {
+     float d01 = max(0.0001f, sqrt((float)norm(p1 - p0)));
+     float d12 = max(0.0001f, sqrt((float)norm(p2 - p1)));
+@@ -21,23 +21,29 @@ Point2f pathCurve(Point2f p0, Point2f p1, Point2f p2, Point2f p3, float t) {
+ 
+ vector<Point2f> smoothPath(vector<Point2f> points) {
+     vector<Point2f> smoothed;
+-    if (points.size() < 2) return smoothed;
++    if (points.size() < 2) {
++        return smoothed;
++    }
+     for (int i = 0; i + 1 < (int)points.size(); i++) {
+         Point2f p0 = i > 0 ? points[i - 1] : points[i] * 2.0f - points[i + 1];
+         Point2f p1 = points[i], p2 = points[i + 1];
+         Point2f p3 = i + 2 < (int)points.size() ? points[i + 2] : points[i + 1] * 2.0f - points[i];
+         int steps = max(4, (int)ceil(norm(p2 - p1)));
+-        for (int step = 0; step < steps; step++) smoothed.push_back(pathCurve(p0, p1, p2, p3, (float)step / steps));
++        for (int step = 0; step < steps; step++) {
++            smoothed.push_back(pathCurve(p0, p1, p2, p3, (float)step / steps));
++        }
+     }
+     smoothed.push_back(points.back());
+     return smoothed;
+ }
+ 
+-//A thin triangle ribbon is more portable than wide GL_LINES in OpenGL core profile.
++// A thin triangle ribbon is more portable than wide GL_LINES in OpenGL core profile.
+ vector<float> createPathVertices(const MazeLevel& maze, float pathWidth) {
+     vector<float> mesh;
+     vector<Point2f> line = smoothPath(maze.path);
+-    if (line.size() < 2 || pathWidth <= 0) return mesh;
++    if (line.size() < 2 || pathWidth <= 0) {
++        return mesh;
++    }
+     vector<Point2f> left, right;
+     for (int i = 0; i < (int)line.size(); i++) {
+         Point2f tangent = line[min(i + 1, (int)line.size() - 1)] - line[max(i - 1, 0)];
+@@ -50,8 +56,12 @@ vector<float> createPathVertices(const MazeLevel& maze, float pathWidth) {
+         mesh.insert(mesh.end(), {p.x, p.y, -0.12f, 0, 0, -1, 1.0f, 0.0f, 0.5f});
+     };
+     for (int i = 0; i + 1 < (int)line.size(); i++) {
+-        vertex(left[i]); vertex(right[i]); vertex(right[i + 1]);
+-        vertex(left[i]); vertex(right[i + 1]); vertex(left[i + 1]);
++        vertex(left[i]);
++        vertex(right[i]);
++        vertex(right[i + 1]);
++        vertex(left[i]);
++        vertex(right[i + 1]);
++        vertex(left[i + 1]);
+     }
+     return mesh;
+ }
+diff --git a/FinalProject/src/shader.cpp b/FinalProject/src/shader.cpp
+index 930d9bd..351278a 100644
+--- a/FinalProject/src/shader.cpp
++++ b/FinalProject/src/shader.cpp
+@@ -8,7 +8,10 @@ using namespace std;
+ 
+ string readShader(string path) {
+     ifstream file(path);
+-    if (!file.is_open()) {cerr << "Could not open shader: " << path << endl; return "";}
++    if (!file.is_open()) {
++        cerr << "Could not open shader: " << path << endl;
++        return "";
++    }
+     stringstream buffer;
+     buffer << file.rdbuf();
+     return buffer.str();
+@@ -35,16 +38,20 @@ GLuint compileShader(GLenum type, string source) {
+ GLuint loadShaderProgram(string vertexPath, string fragmentPath) {
+     string vertexSource = readShader(vertexPath);
+     string fragmentSource = readShader(fragmentPath);
+-    if (vertexSource.empty() || fragmentSource.empty()) return 0;
++    if (vertexSource.empty() || fragmentSource.empty()) {
++        return 0;
++    }
+ 
+     GLuint vertex = compileShader(GL_VERTEX_SHADER, vertexSource);
+     GLuint fragment = compileShader(GL_FRAGMENT_SHADER, fragmentSource);
+     if (!vertex || !fragment) {
+-        glDeleteShader(vertex); glDeleteShader(fragment);
++        glDeleteShader(vertex);
++        glDeleteShader(fragment);
+         return 0;
+     }
+ 
+     GLuint program = glCreateProgram();
++    // Link the vertex and fragment shaders into one program.
+     glAttachShader(program, vertex);
+     glAttachShader(program, fragment);
+     glLinkProgram(program);
+diff --git a/FinalProject/src/tracking/angle.cpp b/FinalProject/src/tracking/angle.cpp
+deleted file mode 100644
+index 177c4e2..0000000
+--- a/FinalProject/src/tracking/angle.cpp
++++ /dev/null
+@@ -1,13 +0,0 @@
+-#include "tracking.hpp"
+-#include <opencv2/calib3d.hpp>
+-#include <algorithm>
+-#include <cmath>
+-
+-//0 degrees: board plane faces the camera; 90 degrees: board is edge-on.
+-float boardViewingAngle(Mat rvec) {
+-    if (rvec.empty()) return 0;
+-    Mat rotation;
+-    Rodrigues(rvec, rotation);
+-    double normalZ = std::abs(rotation.at<double>(2, 2));
+-    return (float)(std::acos(std::clamp(normalZ, 0.0, 1.0)) * 180.0 / CV_PI);
+-}
+diff --git a/FinalProject/src/tracking/create.cpp b/FinalProject/src/tracking/create.cpp
+index 344a4fc..9261f50 100644
+--- a/FinalProject/src/tracking/create.cpp
++++ b/FinalProject/src/tracking/create.cpp
+@@ -1,37 +1,45 @@
+ #include "tracking.hpp"
+ #include <opencv2/imgproc.hpp>
+ 
+-TargetTracker createTracker(Mat reference, float width, int detectorType, int numFeatures, float referenceScale, int matcherType, int flannTrees, int flannChecks, int useROI, float roiMargin, int roiRecoveryFrames, int refinePose, int angleAsift, float asiftAngle) {
++using namespace cv;
++using namespace cv::flann;
++
++TargetTracker createTracker(Mat reference, AppConfig config) {
+     TargetTracker tracker;
+-    tracker.matcherType = matcherType;
+-    tracker.detectorType = detectorType;
+-    tracker.refinePose = refinePose;
+-    tracker.angleAsift = angleAsift;
+-    tracker.asiftAngle = asiftAngle;
+-    tracker.useROI = useROI;
+-    tracker.roiMargin = roiMargin;
+-    tracker.roiRecoveryFrames = roiRecoveryFrames;
+-    tracker.width = width;
+-    tracker.height = width * reference.rows / reference.cols;
+-    Ptr<Feature2D> sift = SIFT::create(numFeatures);
++    tracker.matcherType = config.matcher;
++    tracker.detectorType = config.detector;
++    tracker.refinePose = config.refinePose;
++    tracker.angleAsift = config.angleAsift;
++    tracker.asiftAngle = config.asiftAngle;
++    tracker.useROI = config.roi;
++    tracker.roiMargin = config.roiMargin;
++    tracker.roiRecoveryFrames = config.roiRecovery;
++    tracker.width = config.boardWidth;
++    tracker.height = config.boardWidth * reference.rows / reference.cols;
++    Ptr<Feature2D> sift = SIFT::create(config.features);
+     Ptr<Feature2D> asift = AffineFeature::create(sift);
+     tracker.siftDetector = sift;
+     tracker.asiftDetector = asift;
+-    tracker.referenceDetector = detectorType == 0 ? sift : asift;
+-    tracker.frameDetector = detectorType == 1 ? asift : sift;
++    Ptr<Feature2D> referenceDetector = config.detector == 0 ? sift : asift;
++    tracker.frameDetector = config.detector == 1 ? asift : sift;
+ 
+     Mat gray;
+     cvtColor(reference, gray, COLOR_BGR2GRAY);
+-    if (referenceScale != 1.0f) resize(gray, gray, Size(), referenceScale, referenceScale, referenceScale < 1 ? INTER_AREA : INTER_CUBIC);
++    if (config.referenceScale != 1.0f) {
++        resize(gray, gray, Size(), config.referenceScale, config.referenceScale, config.referenceScale < 1 ? INTER_AREA : INTER_CUBIC);
++    }
+     tracker.referenceSize = gray.size();
+-    tracker.referenceDetector->detectAndCompute(gray, noArray(), tracker.referenceKeypoints, tracker.referenceDescriptors);
+-    if (tracker.referenceDescriptors.empty()) return tracker;
++    referenceDetector->detectAndCompute(gray, noArray(), tracker.referenceKeypoints, tracker.referenceDescriptors);
+ 
+-    //Index reference descriptors once; search with the current frame's descriptors.
+-    if (matcherType == 2) tracker.matcher = makePtr<FlannBasedMatcher>(makePtr<flann::KDTreeIndexParams>(flannTrees), makePtr<flann::SearchParams>(flannChecks));
+-    else if (matcherType == 3) tracker.matcher = makePtr<FlannBasedMatcher>(makePtr<flann::KMeansIndexParams>(), makePtr<flann::SearchParams>(flannChecks));
+-    else tracker.matcher = BFMatcher::create(NORM_L2);
+-    if (matcherType != 0) {
++    // Index reference descriptors once; search with the current frame's descriptors.
++    if (config.matcher == 2) {
++        tracker.matcher = makePtr<FlannBasedMatcher>(makePtr<KDTreeIndexParams>(config.flannTrees), makePtr<SearchParams>(config.flannChecks));
++    } else if (config.matcher == 3) {
++        tracker.matcher = makePtr<FlannBasedMatcher>(makePtr<KMeansIndexParams>(), makePtr<SearchParams>(config.flannChecks));
++    } else {
++        tracker.matcher = BFMatcher::create(NORM_L2);
++    }
++    if (config.matcher != 0) {
+         tracker.matcher->add(vector<Mat>{tracker.referenceDescriptors});
+         tracker.matcher->train();
+     }
+diff --git a/FinalProject/src/tracking/filter.cpp b/FinalProject/src/tracking/filter.cpp
+deleted file mode 100644
+index 68802ff..0000000
+--- a/FinalProject/src/tracking/filter.cpp
++++ /dev/null
+@@ -1,22 +0,0 @@
+-#include "tracking.hpp"
+-#include <opencv2/calib3d.hpp>
+-
+-//Interpolate rotations on SO(3), rather than averaging Rodrigues vectors.
+-TrackingResult smoothPose(TrackingResult measured, TrackingResult previous, float alpha) {
+-    if (!measured.found || !previous.found || alpha >= 1.0f) return measured;
+-
+-    Mat previousRotation, measuredRotation;
+-    Rodrigues(previous.rvec, previousRotation);
+-    Rodrigues(measured.rvec, measuredRotation);
+-    Mat rotationDifference;
+-    Rodrigues(previousRotation.t() * measuredRotation, rotationDifference);
+-    Mat smallRotation;
+-    Rodrigues(rotationDifference * alpha, smallRotation);
+-
+-    TrackingResult smoothed = measured;
+-    Mat smoothedRvec;
+-    Rodrigues(previousRotation * smallRotation, smoothedRvec);
+-    smoothed.rvec = smoothedRvec;
+-    smoothed.tvec = (1.0f - alpha) * previous.tvec + alpha * measured.tvec;
+-    return smoothed;
+-}
+diff --git a/FinalProject/src/tracking/match.cpp b/FinalProject/src/tracking/match.cpp
+index b9019a2..1f87821 100644
+--- a/FinalProject/src/tracking/match.cpp
++++ b/FinalProject/src/tracking/match.cpp
+@@ -6,7 +6,9 @@ MatchedPoints matchTargetPoints(TargetTracker& tracker, Mat frame, float frameSc
+     points.roiFraction = (double)roi.area() / frame.size().area();
+     Mat gray;
+     cvtColor(frame(roi), gray, COLOR_BGR2GRAY);
+-    if (frameScale != 1.0f) resize(gray, gray, Size(), frameScale, frameScale, frameScale < 1 ? INTER_AREA : INTER_CUBIC);
++    if (frameScale != 1.0f) {
++        resize(gray, gray, Size(), frameScale, frameScale, frameScale < 1 ? INTER_AREA : INTER_CUBIC);
++    }
+ 
+     vector<KeyPoint> keypoints;
+     Mat descriptors;
+@@ -15,20 +17,28 @@ MatchedPoints matchTargetPoints(TargetTracker& tracker, Mat frame, float frameSc
+     tracker.frameDetector->detectAndCompute(gray, noArray(), keypoints, descriptors);
+     timer.stop();
+     points.featuresMs = timer.getTimeMilli();
+-    if (descriptors.rows < 2) return points;
++    if (descriptors.rows < 2) {
++        return points;
++    }
+ 
+     vector<vector<DMatch>> matches;
+     timer.reset();
+     timer.start();
+-    if (tracker.matcherType == 0) tracker.matcher->knnMatch(tracker.referenceDescriptors, descriptors, matches, 2);
+-    else tracker.matcher->knnMatch(descriptors, matches, 2);
++    if (tracker.matcherType == 0) {
++        tracker.matcher->knnMatch(tracker.referenceDescriptors, descriptors, matches, 2);
++    } else {
++        tracker.matcher->knnMatch(descriptors, matches, 2);
++    }
+     timer.stop();
+     points.matchingMs = timer.getTimeMilli();
+ 
++    // Convert keypoints from the scaled ROI back to full-frame pixels.
+     float scaleX = (float)roi.width / gray.cols;
+     float scaleY = (float)roi.height / gray.rows;
+     for (vector<DMatch>& match : matches) {
+-        if (match.size() < 2 || match[0].distance >= 0.75f * match[1].distance) continue;
++        if (match.size() < 2 || match[0].distance >= 0.75f * match[1].distance) {
++            continue;
++        }
+         int referenceIndex = tracker.matcherType == 0 ? match[0].queryIdx : match[0].trainIdx;
+         int frameIndex = tracker.matcherType == 0 ? match[0].trainIdx : match[0].queryIdx;
+         points.reference.push_back(tracker.referenceKeypoints[referenceIndex].pt);
+diff --git a/FinalProject/src/tracking/pose.cpp b/FinalProject/src/tracking/pose.cpp
+index a7a4fc9..72b06ec 100644
+--- a/FinalProject/src/tracking/pose.cpp
++++ b/FinalProject/src/tracking/pose.cpp
+@@ -3,9 +3,12 @@
+ #include <opencv2/geometry/3d.hpp>
+ #include <opencv2/imgproc.hpp>
+ #include <cmath>
++#include <algorithm>
++
++using namespace std;
++using namespace cv;
+ 
+ vector<Point2f> projectBoardCorners(TrackingResult result, float width, float height, Mat cameraMatrix) {
+-    if (!result.found) return {};
+     vector<Point3f> objectCorners = {{0, 0, 0}, {width, 0, 0}, {width, height, 0}, {0, height, 0}};
+     vector<Point2f> corners;
+     projectPoints(objectCorners, result.rvec, result.tvec, cameraMatrix, Mat(), corners);
+@@ -18,40 +21,97 @@ TrackingResult estimateTargetPose(const TargetTracker& tracker, MatchedPoints po
+     result.roiFraction = points.roiFraction;
+     result.featuresMs = points.featuresMs;
+     result.matchingMs = points.matchingMs;
+-    if (points.reference.size() < 8) return result;
++    if (points.reference.size() < 8) {
++        return result;
++    }
+ 
+     TickMeter timer;
+     timer.start();
+     Mat inlierMask;
+     Mat homography = findHomography(points.reference, points.frame, RANSAC, 3.0, inlierMask);
+-    if (!homography.empty()) result.inliers = countNonZero(inlierMask);
+-    if (homography.empty() || result.inliers < 8) {timer.stop(); result.geometryMs = timer.getTimeMilli(); return result;}
++    if (!homography.empty()) {
++        result.inliers = countNonZero(inlierMask);
++    }
++    if (homography.empty() || result.inliers < 8) {
++        timer.stop();
++        result.geometryMs = timer.getTimeMilli();
++        return result;
++    }
+ 
++    float imageWidth = tracker.referenceSize.width;
++    float imageHeight = tracker.referenceSize.height;
+     vector<Point2f> referenceCorners = {
+-        {0, 0}, {(float)tracker.referenceSize.width, 0},
+-        {(float)tracker.referenceSize.width, (float)tracker.referenceSize.height}, {0, (float)tracker.referenceSize.height}
++        {0, 0}, {imageWidth, 0},
++        {imageWidth, imageHeight}, {0, imageHeight}
+     };
+     perspectiveTransform(referenceCorners, result.corners, homography);
+ 
++    // Convert the inlier reference pixels to points on the physical board.
+     vector<Point3f> objectPoints;
+     vector<Point2f> imagePoints;
+     for (int i = 0; i < (int)points.reference.size(); i++) {
+-        if (!inlierMask.at<uchar>(i)) continue;
++        if (!inlierMask.at<uchar>(i)) {
++            continue;
++        }
+         Point2f ref = points.reference[i];
+-        objectPoints.push_back(Point3f(ref.x * tracker.width / tracker.referenceSize.width, ref.y * tracker.height / tracker.referenceSize.height, 0));
++        float x = ref.x * tracker.width / imageWidth;
++        float y = ref.y * tracker.height / imageHeight;
++        objectPoints.push_back(Point3f(x, y, 0));
+         imagePoints.push_back(points.frame[i]);
+     }
+     result.found = solvePnP(objectPoints, imagePoints, cameraMatrix, Mat(), result.rvec, result.tvec);
+-    if (result.found && tracker.refinePose) solvePnPRefineLM(objectPoints, imagePoints, cameraMatrix, Mat(), result.rvec, result.tvec);
+-    if (result.found && (!checkRange(result.rvec) || !checkRange(result.tvec) || result.tvec.at<double>(2) <= 0)) result.found = false;
++    if (result.found && tracker.refinePose) {
++        solvePnPRefineLM(objectPoints, imagePoints, cameraMatrix, Mat(), result.rvec, result.tvec);
++    }
++    // Discard invalid poses and poses behind the camera.
++    if (result.found && (!checkRange(result.rvec) || !checkRange(result.tvec) || result.tvec.at<double>(2) <= 0)) {
++        result.found = false;
++    }
+     if (result.found) {
+         vector<Point2f> projected;
+         projectPoints(objectPoints, result.rvec, result.tvec, cameraMatrix, Mat(), projected);
+         double errorSquared = 0;
+-        for (int i = 0; i < (int)projected.size(); i++) errorSquared += pow(projected[i].x - imagePoints[i].x, 2) + pow(projected[i].y - imagePoints[i].y, 2);
++        for (int i = 0; i < (int)projected.size(); i++) {
++            double dx = projected[i].x - imagePoints[i].x;
++            double dy = projected[i].y - imagePoints[i].y;
++            errorSquared += dx * dx + dy * dy;
++        }
+         result.reprojectionRmse = sqrt(errorSquared / projected.size());
+     }
+     timer.stop();
+     result.geometryMs = timer.getTimeMilli();
+     return result;
+ }
++
++float boardViewingAngle(Mat rvec) {
++    Mat rotation;
++    Rodrigues(rvec, rotation);
++
++    // The Z component of the board normal gives the angle to the camera axis.
++    double normalZ = abs(rotation.at<double>(2, 2));
++    normalZ = min(normalZ, 1.0); // Avoid rounding errors in acos.
++    double angle = acos(normalZ);
++    return angle * 180.0 / CV_PI;
++}
++
++// Smooth the rotation by applying part of the change from the previous pose.
++TrackingResult smoothPose(TrackingResult measured, TrackingResult previous, float alpha) {
++    if (!measured.found || !previous.found || alpha >= 1.0f) {
++        return measured;
++    }
++
++    Mat previousRotation, measuredRotation;
++    Rodrigues(previous.rvec, previousRotation);
++    Rodrigues(measured.rvec, measuredRotation);
++    Mat rotationDifference;
++    Rodrigues(previousRotation.t() * measuredRotation, rotationDifference);
++    Mat smallRotation;
++    Rodrigues(rotationDifference * alpha, smallRotation);
++
++    TrackingResult smoothed = measured;
++    Mat smoothedRvec;
++    Rodrigues(previousRotation * smallRotation, smoothedRvec);
++    smoothed.rvec = smoothedRvec;
++    smoothed.tvec = (1.0f - alpha) * previous.tvec + alpha * measured.tvec;
++    return smoothed;
++}
+diff --git a/FinalProject/src/tracking/roi.cpp b/FinalProject/src/tracking/roi.cpp
+index 7782217..bc3fb8d 100644
+--- a/FinalProject/src/tracking/roi.cpp
++++ b/FinalProject/src/tracking/roi.cpp
+@@ -6,13 +6,17 @@
+ 
+ Rect getTrackingROI(const TargetTracker& tracker, Size size) {
+     Rect full(0, 0, size.width, size.height);
+-    if (!tracker.useROI || tracker.lastCorners.size() != 4) return full;
++    if (!tracker.useROI || tracker.lastCorners.size() != 4) {
++        return full;
++    }
+     for (Point2f point : tracker.lastCorners) {
+-        if (!isfinite(point.x) || !isfinite(point.y) || abs(point.x) > size.width * 10 || abs(point.y) > size.height * 10) return full;
++        if (!isfinite(point.x) || !isfinite(point.y) || abs(point.x) > size.width * 10 || abs(point.y) > size.height * 10) {
++            return full;
++        }
+     }
+     Rect bounds = boundingRect(tracker.lastCorners);
+     // Expand the ROI gradually after each failed attempt.
+-    double scale = (1.0 + 2.0 * tracker.roiMargin) * (1 << min(tracker.roiFailures, 16));
++    double scale = (1.0 + 2.0 * tracker.roiMargin) * pow(2.0, tracker.roiFailures);
+     double centerX = bounds.x + bounds.width * 0.5;
+     double centerY = bounds.y + bounds.height * 0.5;
+     double halfWidth = bounds.width * scale * 0.5;
+@@ -21,6 +25,8 @@ Rect getTrackingROI(const TargetTracker& tracker, Size size) {
+     int top = max(0, (int)floor(centerY - halfHeight));
+     int right = min(size.width, (int)ceil(centerX + halfWidth));
+     int bottom = min(size.height, (int)ceil(centerY + halfHeight));
+-    if (right <= left || bottom <= top) return full;
++    if (right <= left || bottom <= top) {
++        return full;
++    }
+     return Rect(left, top, right - left, bottom - top);
+ }
+diff --git a/FinalProject/src/tracking/tracking.cpp b/FinalProject/src/tracking/tracking.cpp
+index 191623e..a58a882 100644
+--- a/FinalProject/src/tracking/tracking.cpp
++++ b/FinalProject/src/tracking/tracking.cpp
+@@ -1,32 +1,37 @@
+ #include "tracking/internal.hpp"
+ #include <opencv2/core.hpp>
+-#include <iostream>
+ 
+ TrackingResult trackTarget(TargetTracker& tracker, Mat frame, Mat cameraMatrix, float frameScale) {
+     Rect roi = getTrackingROI(tracker, frame.size());
+     TrackingResult result;
+-    int detectorUsed = tracker.detectorType == 0 ? 0 : (tracker.detectorType == 1 || tracker.asiftActive ? 1 : 2);
++    int detectorUsed = tracker.detectorType;
++    if (tracker.asiftActive) {
++        detectorUsed = 1;
++    }
++    // A bad set of matches can make OpenCV reject the pose estimation.
+     try {
+         MatchedPoints points = matchTargetPoints(tracker, frame, frameScale, roi);
+         result = estimateTargetPose(tracker, points, cameraMatrix);
+-    } catch (Exception& error) {
+-        static bool reported = false;
+-        if (!reported) {std::cerr << "Tracking error: " << error.what() << std::endl; reported = true;}
++    } catch (const Exception&) {
+         result.roiFraction = (double)roi.area() / frame.size().area();
+     }
+     result.detectorUsed = detectorUsed;
+     if (result.found) {
+         tracker.lastCorners = result.corners;
+         tracker.roiFailures = 0;
+-    } else if (tracker.roiFailures < 16) tracker.roiFailures++;
++    } else if (tracker.roiFailures < 16) {
++        tracker.roiFailures++;
++    }
+ 
+-    //Switch the frame detector for the NEXT attempt. Reference descriptors stay cached.
++    // Switch the frame detector for the NEXT attempt. Reference descriptors stay cached.
+     if (tracker.angleAsift && tracker.detectorType == 2) {
+         if (result.found) {
+             float angle = boardViewingAngle(result.rvec);
+             float threshold = tracker.asiftAngle - (tracker.asiftActive ? 5.0f : 0.0f);
+             tracker.asiftActive = angle >= threshold;
+-        } else if (tracker.roiFailures >= tracker.roiRecoveryFrames) tracker.asiftActive = true;
++        } else if (tracker.roiFailures >= tracker.roiRecoveryFrames) {
++            tracker.asiftActive = true;
++        }
+         tracker.frameDetector = tracker.asiftActive ? tracker.asiftDetector : tracker.siftDetector;
+     }
+     return result;
+diff --git a/README.md b/README.md
+index b9ec702..266be77 100644
+--- a/README.md
++++ b/README.md
+@@ -1,6 +1,3 @@
+ # Visual Computing Course
+ 
+-Assignments for the Visual Computing course at Aarhus University.
+-
+-- [Assignment 1](Assignment1/)
+-- [Assignment 2](Assignment2/)
+\ No newline at end of file
++Final project: an augmented reality marble labyrinth. See [FinalProject](FinalProject/) for build and usage instructions.

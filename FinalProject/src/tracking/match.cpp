@@ -6,7 +6,9 @@ MatchedPoints matchTargetPoints(TargetTracker& tracker, Mat frame, float frameSc
     points.roiFraction = (double)roi.area() / frame.size().area();
     Mat gray;
     cvtColor(frame(roi), gray, COLOR_BGR2GRAY);
-    if (frameScale != 1.0f) resize(gray, gray, Size(), frameScale, frameScale, frameScale < 1 ? INTER_AREA : INTER_CUBIC);
+    if (frameScale != 1.0f) {
+        resize(gray, gray, Size(), frameScale, frameScale, frameScale < 1 ? INTER_AREA : INTER_CUBIC);
+    }
 
     vector<KeyPoint> keypoints;
     Mat descriptors;
@@ -15,20 +17,28 @@ MatchedPoints matchTargetPoints(TargetTracker& tracker, Mat frame, float frameSc
     tracker.frameDetector->detectAndCompute(gray, noArray(), keypoints, descriptors);
     timer.stop();
     points.featuresMs = timer.getTimeMilli();
-    if (descriptors.rows < 2) return points;
+    if (descriptors.rows < 2) {
+        return points;
+    }
 
     vector<vector<DMatch>> matches;
     timer.reset();
     timer.start();
-    if (tracker.matcherType == 0) tracker.matcher->knnMatch(tracker.referenceDescriptors, descriptors, matches, 2);
-    else tracker.matcher->knnMatch(descriptors, matches, 2);
+    if (tracker.matcherType == 0) {
+        tracker.matcher->knnMatch(tracker.referenceDescriptors, descriptors, matches, 2);
+    } else {
+        tracker.matcher->knnMatch(descriptors, matches, 2);
+    }
     timer.stop();
     points.matchingMs = timer.getTimeMilli();
 
+    // Convert keypoints from the scaled ROI back to full-frame pixels.
     float scaleX = (float)roi.width / gray.cols;
     float scaleY = (float)roi.height / gray.rows;
     for (vector<DMatch>& match : matches) {
-        if (match.size() < 2 || match[0].distance >= 0.75f * match[1].distance) continue;
+        if (match.size() < 2 || match[0].distance >= 0.75f * match[1].distance) {
+            continue;
+        }
         int referenceIndex = tracker.matcherType == 0 ? match[0].queryIdx : match[0].trainIdx;
         int frameIndex = tracker.matcherType == 0 ? match[0].trainIdx : match[0].queryIdx;
         points.reference.push_back(tracker.referenceKeypoints[referenceIndex].pt);

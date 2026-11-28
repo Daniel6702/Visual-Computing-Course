@@ -4,4 +4,6 @@
 #include <string>
 #include <vector>
 
-bool saveReplayTracking(std::string filename, std::vector<TrackingSample> results, Clock::time_point start);
+using namespace std;
+
+bool saveReplayTracking(string filename, vector<TrackingSample> results, Clock::time_point start);

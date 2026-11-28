@@ -8,7 +8,10 @@ using namespace std;
 
 string readShader(string path) {
     ifstream file(path);
-    if (!file.is_open()) {cerr << "Could not open shader: " << path << endl; return "";}
+    if (!file.is_open()) {
+        cerr << "Could not open shader: " << path << endl;
+        return "";
+    }
     stringstream buffer;
     buffer << file.rdbuf();
     return buffer.str();
@@ -35,16 +38,20 @@ GLuint compileShader(GLenum type, string source) {
 GLuint loadShaderProgram(string vertexPath, string fragmentPath) {
     string vertexSource = readShader(vertexPath);
     string fragmentSource = readShader(fragmentPath);
-    if (vertexSource.empty() || fragmentSource.empty()) return 0;
+    if (vertexSource.empty() || fragmentSource.empty()) {
+        return 0;
+    }
 
     GLuint vertex = compileShader(GL_VERTEX_SHADER, vertexSource);
     GLuint fragment = compileShader(GL_FRAGMENT_SHADER, fragmentSource);
     if (!vertex || !fragment) {
-        glDeleteShader(vertex); glDeleteShader(fragment);
+        glDeleteShader(vertex);
+        glDeleteShader(fragment);
         return 0;
     }
 
     GLuint program = glCreateProgram();
+    // Link the vertex and fragment shaders into one program.
     glAttachShader(program, vertex);
     glAttachShader(program, fragment);
     glLinkProgram(program);

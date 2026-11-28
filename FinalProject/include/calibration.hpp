@@ -3,8 +3,8 @@
 #include <opencv2/core.hpp>
 #include <string>
 
-using namespace cv;
 using namespace std;
+using namespace cv;
 
 struct Calibration {
     Mat cameraMatrix;
