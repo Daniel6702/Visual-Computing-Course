@@ -22,11 +22,11 @@ AppConfig getConfig() {
 
     // Feature detection
     c.detector = 2; // 0 = SIFT, 1 = ASIFT both images, 2 = ASIFT reference only
-    c.features = 200; // Maximum SIFT features per affine view (0 = unlimited)
-    c.referenceScale = 0.6f; // resolution scale for reference detection
-    c.frameScale = 0.5f; // resolution scale for frame feature detection
+    c.features = 200; //maximum SIFT features per affine view (0 = unlimited)
+    c.referenceScale = 0.6f; //resolution scale for reference detection
+    c.frameScale = 0.5f; //resolution scale for camera frame detection
 
-    // Matching
+    // matching
     c.matcher = 3; // 0 = original BF, 1 = reverse BF, 2 = FLANN KD-tree, 3 = FLANN k-means
     c.flannTrees = 2;
     c.flannChecks = 8;
@@ -89,16 +89,17 @@ AppConfig getConfig() {
 int main(int argc, char* argv[]) {
     AppConfig config = getConfig();
 
-    // A YAML file can override the settings above for experiments.
+    //config yaml file override the settings. used for experiments.
     if (argc > 1) {
         config = loadConfigFile(argv[1], config);
     }
 
+
     if (config.mode == 0) {
-        return runLive(config);
+        return runLive(config); //for gameplay
     }
     if (config.mode == 1) {
-        return runOffline(config);
+        return runOffline(config); //for accurate reference run
     }
-    return runReplay(config);
+    return runReplay(config); // for replaying recorded frames for experimentation
 }

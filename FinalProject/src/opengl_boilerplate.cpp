@@ -8,7 +8,7 @@ GLFWwindow* setupGL(int width, int height) {
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-    GLFWwindow* window = glfwCreateWindow(width * 2, height * 2, "AR Labyrinth - Target Tracking", nullptr, nullptr);
+    GLFWwindow* window = glfwCreateWindow(width * 2, height * 2, "AR Labyrinth", nullptr, nullptr);
     if (!window) {
         glfwTerminate();
         return nullptr;
@@ -21,7 +21,7 @@ GLFWwindow* setupGL(int width, int height) {
         return nullptr;
     }
 
-    // Maintain the camera's aspect ratio if the user resizes the window.
+    //maintain the camera's aspect ratio if the user resizes the window.
     glfwSetWindowAspectRatio(window, width, height);
     glfwSwapInterval(1);
     glClearColor(0, 0, 0, 1);

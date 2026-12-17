@@ -3,8 +3,8 @@
 #include <opencv2/calib3d.hpp>
 
 Matx44f getProjectionMatrix(Mat cameraMatrix, Size imageSize) {
-    // Projection from calibrated camera intrinsics, rather than an approximate focal length.
-    // The camera background is undistorted, so it follows the same pinhole projection.
+    //projection from calibrated camera intrinsics
+    // the camera background is undistorted, so it follows the same pinhole projection.
     float fx = cameraMatrix.at<double>(0, 0);
     float fy = cameraMatrix.at<double>(1, 1);
     float skew = cameraMatrix.at<double>(0, 1);
@@ -22,8 +22,9 @@ Matx44f getProjectionMatrix(Mat cameraMatrix, Size imageSize) {
 }
 
 Matx44f getPoseMatrix(Mat rvec, Mat tvec) {
-    // OpenCV camera: X right, Y down, Z forward.
-    // OpenGL camera: X right, Y up, Z backwards. Flip Y and Z camera axes.
+    //for flipping the Y and Z axis
+    //OpenCV camera: X right, Y down, Z forward.
+    //OpenGL camera: X right, Y up, Z backwards. flip Y and Z camera axes.
     Mat rotation;
     Rodrigues(rvec, rotation);
 

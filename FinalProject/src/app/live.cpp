@@ -84,6 +84,7 @@ int runLive(AppConfig config) {
             recorder.start(reference, calibration.cameraMatrix, config, frame.size(), frameTime);
         }
         previousR = pressedR;
+        
         // Tracking uses the original, undistorted image, not the mirrored display.
         if (frameNumber % config.trackCycle < config.trackFrames) {
             worker.submit(undistorted, frameNumber, frameTime);
@@ -141,7 +142,7 @@ int runLive(AppConfig config) {
         frameNumber++;
     }
 
-    worker.finish(); // All tracking results are complete before the recorder writes the CSV.
+    worker.finish(); //tracking results are complete before the recorder writes the CSV.
     recorder.finish();
     cleanupLabyrinth(renderer);
     cleanupBackground(background);

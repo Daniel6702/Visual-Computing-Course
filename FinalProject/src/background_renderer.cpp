@@ -8,7 +8,7 @@ BackgroundRenderer createBackground(Mat firstFrame, int mirrorView) {
         return background;
     }
 
-    // Full-screen quad (two triangles), taken from the Assignment 1 renderer.
+    //fullscreen quad (two triangles)
     float vertices[] = {
         -1,-1, 0,  0,1,    1,-1, 0,  1,1,    1, 1, 0,  1,0,
         -1,-1, 0,  0,1,    1, 1, 0,  1,0,   -1, 1, 0,  0,0
