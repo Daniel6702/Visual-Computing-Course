@@ -36,9 +36,11 @@ MatchedPoints matchTargetPoints(TargetTracker& tracker, Mat frame, float frameSc
     float scaleX = (float)roi.width / gray.cols;
     float scaleY = (float)roi.height / gray.rows;
     for (vector<DMatch>& match : matches) {
+        // skip it if the second match is almost as good
         if (match.size() < 2 || match[0].distance >= 0.75f * match[1].distance) {
             continue;
         }
+        //Matcher 0 searches the frame. The others search the reference image.
         int referenceIndex = tracker.matcherType == 0 ? match[0].queryIdx : match[0].trainIdx;
         int frameIndex = tracker.matcherType == 0 ? match[0].trainIdx : match[0].queryIdx;
         points.reference.push_back(tracker.referenceKeypoints[referenceIndex].pt);

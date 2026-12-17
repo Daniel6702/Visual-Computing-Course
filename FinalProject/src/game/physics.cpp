@@ -36,6 +36,7 @@ Ball resolveWall(Ball ball, Rect2f wall, float radius, float restitution) {
     }
     ball.position += Point2f(normal[0] * penetration, normal[1] * penetration);
     float inwardSpeed = ball.velocity.dot(normal);
+    // If the ball is already moving away, pushing it out is enough.
     if (inwardSpeed < 0) {
         ball.velocity -= (1 + restitution) * inwardSpeed * normal;
     }
@@ -61,6 +62,7 @@ Ball advanceBall(Ball ball, Vec2f acceleration, const MazeLevel& maze, float rad
 bool ballInHole(Ball ball, const MazeLevel& maze, float radius) {
     for (Hole hole : maze.holes) {
         float distance = norm(ball.position - hole.center);
+        //just clipping the edge of a hole is fine
         if (distance < hole.radius - radius * 0.35f) {
             return true;
         }

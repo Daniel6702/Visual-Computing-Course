@@ -27,6 +27,7 @@ TrackingResult trackTarget(TargetTracker& tracker, Mat frame, Mat cameraMatrix, 
     if (tracker.angleAsift && tracker.detectorType == 2) {
         if (result.found) {
             float angle = boardViewingAngle(result.rvec);
+            // give it 5 degrees of leeway so we don't keep switching back and forth
             float threshold = tracker.asiftAngle - (tracker.asiftActive ? 5.0f : 0.0f);
             tracker.asiftActive = angle >= threshold;
         } else if (tracker.roiFailures >= tracker.roiRecoveryFrames) {

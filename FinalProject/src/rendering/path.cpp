@@ -25,6 +25,7 @@ vector<Point2f> smoothPath(vector<Point2f> points) {
         return smoothed;
     }
     for (int i = 0; i + 1 < (int)points.size(); i++) {
+        // at either end we extend the line a bit to get the missing neighbour
         Point2f p0 = i > 0 ? points[i - 1] : points[i] * 2.0f - points[i + 1];
         Point2f p1 = points[i], p2 = points[i + 1];
         Point2f p3 = i + 2 < (int)points.size() ? points[i + 2] : points[i + 1] * 2.0f - points[i];

@@ -22,6 +22,7 @@ GameState startGame(const MazeLevel& maze, Mat rvec) {
     GameState game;
     game.phase = PLAYING;
     game.ball.position = maze.start;
+    //Whatever angle we start at counts as level
     game.neutralRotation = rotationMatrix(rvec);
     return game;
 }
@@ -49,6 +50,7 @@ GameState updateGame(GameState game, const MazeLevel& maze, const AppConfig& con
     Vec2f acceleration = boardAcceleration(game.neutralRotation, rvec, config.ballGravity);
     // Use fixed physics steps so the game is independent of the rendering speed.
     float step = 1.0f / config.physicsHz;
+    // limit how much time we try to catch up on after a slow frame
     game.accumulatedTime = min(game.accumulatedTime + dt, 0.10f);
     while (game.accumulatedTime >= step) {
         game.ball = advanceBall(game.ball, acceleration, maze, config.ballRadius, config.ballDamping, config.wallBounce, config.maxBallSpeed, step);

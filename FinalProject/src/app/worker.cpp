@@ -79,6 +79,7 @@ void TrackingWorker::work() {
             time = pendingTime;
             hasPending = false;
         }
+        //let the main thread submit another frame while we work on this one
         TrackingSample sample = process(frame, number, time);
         {
             lock_guard<mutex> lock(guard);

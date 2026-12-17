@@ -39,6 +39,7 @@ int runLive(AppConfig config) {
     }
     cout << "Camera: " << frame.cols << " x " << frame.rows << endl;
 
+    //same camera setup for every frame, so we only need these maps once
     Mat mapX, mapY;
     initUndistortRectifyMap(calibration.cameraMatrix, calibration.distCoeffs, Mat(), calibration.cameraMatrix, frame.size(), CV_16SC2, mapX, mapY);
     Matx44f projection = getProjectionMatrix(calibration.cameraMatrix, frame.size());
@@ -91,6 +92,7 @@ int runLive(AppConfig config) {
         }
         // Use the newest completed pose, even if it belongs to an earlier frame.
         newest = worker.latest();
+        // We can draw several frames before the tracker gives us a new pose. Only smooth it once.
         if (newest.version != filteredVersion) {
             filteredPose = smoothPose(newest.sample.result, filteredPose, config.poseSmoothing ? config.poseAlpha : 1.0f);
             filteredVersion = newest.version;

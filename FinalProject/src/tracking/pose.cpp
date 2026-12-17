@@ -71,6 +71,7 @@ TrackingResult estimateTargetPose(const TargetTracker& tracker, MatchedPoints po
     }
     if (result.found) {
         vector<Point2f> projected;
+        //See how close the points land to where we actually found them in the frame
         projectPoints(objectPoints, result.rvec, result.tvec, cameraMatrix, Mat(), projected);
         double errorSquared = 0;
         for (int i = 0; i < (int)projected.size(); i++) {

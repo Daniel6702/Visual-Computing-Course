@@ -82,6 +82,7 @@ void ReplayFrameReader::load() {
 
 bool ReplayFrameReader::prime() {
     unique_lock<mutex> lock(guard);
+    //Short recordings might end before the buffer fills up
     ready.wait(lock, [this] {return done || buffer.size() >= capacity;});
     if (!error.empty()) {
         cerr << error << endl;
