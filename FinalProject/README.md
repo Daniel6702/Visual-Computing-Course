@@ -46,12 +46,6 @@ cd FinalProject/build
 ./FinalProject
 ```
 
-## Configuration
-
-All application parameters are configured in `FinalProject/src/main.cpp`.
-
-Before running, adjust the camera index, calibration file, reference image, and physical width of the reference image in millimetres. The camera calibration must correspond to the camera and capture resolution being used.
-
 ## Controls
 
 - `Space` – Start or restart the game.
@@ -59,16 +53,8 @@ Before running, adjust the camera index, calibration file, reference image, and 
 - `R` – Record camera frames for evaluation.
 - `Esc` – Close the application.
 
-## Evaluation
+## Configuration
 
-Three operating modes are available through the `mode` parameter:
+All application parameters are configured in `FinalProject/src/main.cpp`.
 
-- `0` – Live gameplay and recording.
-- `1` – Offline reference pose estimation.
-- `2` – Replay a recording with its original timings.
-
-Configuration parameters can also be overridden using a YAML file:
-
-```bash
-./FinalProject config.yml
-```
+Before running, adjust the camera index, calibration file, reference image, and physical width of the reference image in millimetres. The camera calibration must correspond to the camera and capture resolution being used.
